@@ -1,4 +1,4 @@
-const CACHE_NAME = 'soda-game-v30-full-cache';
+const CACHE_NAME = 'soda-game-v30-inf-cache';
 const ASSETS = [
   './',
   './index.html',

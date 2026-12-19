@@ -1189,7 +1189,23 @@ const pickOne=list=>list[floor(Math.random()*list.length)];
 function morale(m){return m.morale??70}
 function moodBy(m,n){m.morale=Math.max(0,Math.min(100,morale(m)+n))}
 function teamMood(){return ri(G.staff.reduce((v,m)=>v+morale(m),0)/G.staff.length)}
-function salaryOf(m){if(m.volunteer||isFanId(m.id))return 0;if(m.id===38)return 650+paidLevels(m)*85+(m.raise||0);return 340+paidLevels(m)*115+payGrade(m.id)*28+(m.raise||0)}
+function inflationMult(week=G.week){
+ const yr=Math.max(0,(week||0)/48);
+ if(yr<=.5)return 1;
+ return Math.min(320,Math.pow(2.35,yr-.5))
+}
+function roundCost(n){
+ if(n>=1000000)return Math.round(n/10000)*10000;
+ if(n>=100000)return Math.round(n/1000)*1000;
+ if(n>=10000)return Math.round(n/500)*500;
+ return Math.round(n/100)*100
+}
+function salaryOf(m){
+ if(m.volunteer||isFanId(m.id))return 0;
+ const base=m.id===38?(650+paidLevels(m)*85+(m.raise||0)):(340+paidLevels(m)*115+payGrade(m.id)*28+(m.raise||0));
+ const eliteMul=1+(m.eliteCount||0)*.22;
+ return Math.max(100,Math.round(base*eliteMul*inflationMult()/10)*10)
+}
 function resting(m){return (m.off||0)>G.week}
 function skillId(id){let a=roster[id].slice(2,6);return a.indexOf(Math.max(...a))}
 function skillOf(m,i){
@@ -4942,7 +4958,9 @@ function legendOffer(id){
  const mult=id===41?1.52:id===40?1.48:id===39?1.45:id===38?1.42:id===35?1.35:id===36?1.20:1.32;
  const floorBase=roster[id].slice(2,6);
  const baseSkills=[0,1,2,3].map(k=>Math.max(floorBase[k],ri(avg[k]*mult+(floorBase[k]-24)*.25)));
- const fee=id===41?5000000:id===40?2600000:id===39?1800000:id===38?75000:id===35?62000:id===36?12000:48000;
+ const baseFee=id===41?5000000:id===40?2600000:id===39?1800000:id===38?75000:id===35?62000:id===36?12000:48000;
+ const inf=typeof inflationMult==='function'?Math.pow(inflationMult(),id>=39?.72:.92):1;
+ const fee=typeof roundCost==='function'?roundCost(baseFee*inf):ri(baseFee*inf);
  return {id,lv:1,baseSkills,fee,legend:true}
 }
 function checkLegendEvents(){
@@ -9673,7 +9691,8 @@ function appearanceOptions(){
 }
 function teamUI(){
  const photo=seasidePicture();
- let s=totals();panel('制作团队','team',appearanceOptions()+(G.staff.length>deskCount()?tip('旧档成员全部保留。'+deskCount()+' 台电脑以外的同事在协作位工作，空位腾出后自动补位。'):'')+h3('全队能力',G.staff.length+' / '+cap()+' 人　月薪 '+cash(monthlySalary())+'（每月5号扣）')+stats(kinds.map((k,i)=>[k,s[i]]))+teamExtras()+professionHint(teamEffects())+
+ let s=totals(),infM=typeof inflationMult==='function'?inflationMult():1;
+ panel('制作团队','team',appearanceOptions()+(infM>1.05?tip('📈 第 '+(1+floor((G.week||0)/48))+' 年人力通胀 ×'+infM.toFixed(1)+' · 当前全员月薪 '+cash(monthlySalary())+'（每月 5 号自动扣款）',true):'')+(G.staff.length>deskCount()?tip('旧档成员全部保留。'+deskCount()+' 台电脑以外的同事在协作位工作，空位腾出后自动补位。'):'')+h3('全队能力',G.staff.length+' / '+cap()+' 人　月薪 '+cash(monthlySalary())+'（每月5号扣）')+stats(kinds.map((k,i)=>[k,s[i]]))+teamExtras()+professionHint(teamEffects())+
  G.staff.map((m,i)=>tile('member:'+i,portrait(m.id,41),esc(who(m.id))+'　Lv.'+roleLevel(m)+(m.volunteer||isFanId(m.id)?' · ¥0/月':''),profileRole(m)+' · 月薪 '+(salaryOf(m)?cash(salaryOf(m)*4):'¥0')+' · 心情 '+morale(m)+' · '+stateOf(m,i),pill(roleLevel(m)===careerCap(careerOf(m).job)?'转职':'技能'))).join('')+
  '<div class="flex">'+btn('beach','<img class="snapshot" width="36" height="27" alt="" src="'+photo+'">海边合影')+
  btn('hire',G.staff.length<cap()?'＋ 招聘成员':'人才市场','btn primary')+'</div>'+(G.staff.length>=cap()&&G.studio<4?btn('expand',G.studio===3?'查看摩天大厦扩建':'查看搬迁进度'):''))
@@ -9707,9 +9726,15 @@ function fireAskUI(i){
 function canSign(id){
  return canRecruit(id)||(isFanId(id)&&availableFans().includes(id))
 }
-// [name, signFee, minPct, maxPct, searchFee]
+// [name, baseSignFee, minPct, maxPct, baseSearchFee]
 const channels=[['社区招募',9000,82,95,1800],['专业招聘',26000,100,112,6000],['猎头推荐',55000,117,130,15000]];
 let hireTier=0;
+function channelFees(k){
+ const ch=channels[k]||channels[0];
+ const mul=typeof inflationMult==='function'?inflationMult():1;
+ const rc=typeof roundCost==='function'?roundCost:Math.round;
+ return {sign:rc(ch[1]*mul),search:rc(ch[4]*mul),mul}
+}
 function hasPaidBatch(k){
  const c=G.recruitPool?.[k];
  return !!(c&&c.week===G.week&&c.paid&&Array.isArray(c.ids)&&c.ids.some(id=>canSign(id)))
@@ -9794,17 +9819,19 @@ function hireUI(){
   const off=legendOffer(id),full=G.staff.length>=cap();
   return tile('inviteLegend:'+id,portrait(id,44),esc(who(id))+' · '+roster[id][1],'综合能力 '+scoreStaff(off)+' · 月薪 '+cash(salaryOf(off)*4)+'（每月5号扣）',pill(full?'工位已满':'签约 '+cash(off.fee)),false,'recruitRow fanRecruit')
  }).join('')+'</div>'):'';
+ const infMul=typeof inflationMult==='function'?inflationMult():1;
  panel('招聘中心','team',legendCard+h3('选择招聘预算',deskCount()+' 台电脑 · '+G.staff.length+' 人')+
+ (infMul>1.05?tip('📈 <b>第 '+(1+floor((G.week||0)/48))+' 年行业人力通胀：×'+infMul.toFixed(1)+'</b>（随经营时间指数上涨，薪资与招聘费同步飙升；免费慕名粉丝不受影响！）',true):'')+
  tip('在职人均综合能力 '+recruitBase().toFixed(1)+'，新人的四项总分最高 '+floor(recruitBase()*1.3)+'。每轮随机出现 3 至 8 位候选人；粉丝够多时，还会有铁粉慕名免费求职！')+
- channels.map(([name,p,lo,hi,sf],k)=>{
-  const active=hasPaidBatch(k);
+ channels.map(([name,,lo,hi],k)=>{
+  const active=hasPaidBatch(k),{sign:p,search:sf}=channelFees(k);
   return tile('searchCrew:'+k,icon(['team','biz','trophy'][k],36),['低档','中档','高档'][k]+' · '+name,'能力约为团队平均 '+lo+'%–'+hi+'% · '+(active?'本周已付寻访费，可直接复看':'寻访费 '+cash(sf)+' + 签约费 '+cash(p)),pill(active?'查看本批':'寻访 '+cash(sf)),!active&&G.cash<sf)
  }).join('')+
  tip('现有资金 '+cash(G.cash)+' · 当前粉丝 '+fmt(G.fans)+'。已离职员工保留原有能力，满 12 周可返聘。')+btn('team','返回团队'))
 }
 function openCrewChannel(k,forceRefresh=false){
  const ch=channels[k];if(!ch)return;
- const sf=ch[4],already=hasPaidBatch(k);
+ const {search:sf}=channelFees(k),already=hasPaidBatch(k);
  if(forceRefresh||!already){
   if(G.cash<sf){toast('资金不足！需要寻访费 '+cash(sf));return}
   G.cash-=sf;G.spent=(G.spent||0)+sf;
@@ -9817,7 +9844,7 @@ function openCrewChannel(k,forceRefresh=false){
 }
 function applicants(k,animate=true,forceRefresh=animate){
  hireTier=k;
- const p=channels[k][1],sf=channels[k][4],full=G.staff.length>=cap(),base=recruitBase();
+ const {sign:p,search:sf}=channelFees(k),full=G.staff.length>=cap(),base=recruitBase();
  // Refresh only when paid; keep current paid batch when returning from candidate details.
  const ids=shortlist(forceRefresh);
  const rows=ids.map(id=>applicant(id));
@@ -9983,7 +10010,7 @@ const banter=[
 ];
 function signTalk(id){
  if(!roster[id]||!canSign(id)||G.staff.length>=cap())return;
- const m=applicant(id),fan=isFanId(id),price=fan?0:channels[hireTier][1];
+ const m=applicant(id),fan=isFanId(id),price=fan?0:channelFees(hireTier).sign;
  const pool=fan?[...fanQuotes]:[...banter[skillId(id)],['这预算挺节俭啊，签字笔我自己带了。','待遇还行，茶水间的饼干也算福利吧？','猎头说我是核心人才，工位能不能离老板远一点？'][hireTier],
  ['这破车库漏风又挤，但大神都是从车库起步的！','写字楼真气派。电梯堵车算迟到吗？','别墅办公？我刚才差点在院子里迷路。','这云端摩天大厦太炸了！站在落地窗前像在俯瞰整个游戏界！'][Math.min(3,Math.max(0,(G.studio||1)-1))]].filter(Boolean);
  if(!fan&&G.news.archive[id])pool.unshift('又见面了。这回我的杯子还在吧？');
@@ -10006,7 +10033,7 @@ function signTalk(id){
 
 function recruitNow(id){
  if(!roster[id]||!canSign(id)||G.staff.length>=cap())return;
- const offer=applicant(id),fan=isFanId(id),price=fan?0:channels[hireTier][1];
+ const offer=applicant(id),fan=isFanId(id),price=fan?0:channelFees(hireTier).sign;
  if(price>0&&!buy(price,0,()=>{G.spent=(G.spent||0)+price;signOn(id,offer)}))return;
  if(price===0)signOn(id,offer);
  save();hud();tone('win');const m=worker(id);
@@ -10020,7 +10047,7 @@ function deskPicture(id){
  return '<img class="deskPicture" src="'+src+'" alt="'+esc(who(id))+'的工位">'
 }
 function previewUI(id){
- const r=roster[id],m=applicant(id),fan=isFanId(id),p=fan?0:channels[hireTier][1],full=G.staff.length>=cap();
+ const r=roster[id],m=applicant(id),fan=isFanId(id),p=fan?0:channelFees(hireTier).sign,full=G.staff.length>=cap();
  panel('候选人档案','team','<div class="previewDesk">'+deskPicture(id)+'<div><h3>'+esc(who(id))+'</h3><p>'+profileRole(m)+'</p><small>Lv.'+roleLevel(m)+' · 月薪 '+(fan?'¥0（免费粉丝）':cash(salaryOf(m)*4))+'</small>'+
   (id>=13?btn('renameStaff:'+id,'修改名牌','calLink'):'')+'</div></div>'+
   (fan?tip('慕名而来的铁杆粉丝：能力虽弱但不要一分钱工资，适合打杂培养！'):'')+
@@ -10544,10 +10571,17 @@ function act(k,i,raw){
   const raw=$('saveCodeIn')?.value||'';
   try{
    const obj=parseSaveCode(raw);
-   clearFans();replay=null;D=null;marketing=0;tick=0;
-   applyLoadedSave(obj);
-   closeUI();tone('win');
-   toast('存档恢复成功！欢迎回到「'+G.name+'」（'+date()+'）');
+   G={...fresh(),...obj};
+   G.news={...blankNews(),...G.news};
+   save();
+   if(typeof location!=='undefined'&&typeof location.reload==='function'){
+    toast('存档校验通过！正在重新载入「'+G.name+'」…');
+    setTimeout(()=>location.reload(),150);
+   }else{
+    clearFans();replay=null;D=null;marketing=0;tick=0;
+    applyLoadedSave(obj);
+    closeUI();tone('win');
+   }
   }catch(e){
    tone('bad');toast('恢复失败：'+(e?.message||'存档码无效'));
   }
