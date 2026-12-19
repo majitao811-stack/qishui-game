@@ -778,6 +778,12 @@ input{min-width:0;padding:10px 11px;background:white;color:var(--ink);border:2px
 .luxIcon{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;font-size:24px;flex-shrink:0}
 .liveOpCard{display:grid;gap:8px;background:#fffaf0;border-color:#d5a76a}
 .addonBox{display:grid;gap:6px;background:#fff7e3;border-color:#d9a64c}
+.legTier{display:inline-block;padding:1px 6px;border-radius:6px;font-size:11px;font-weight:900;vertical-align:middle;border:1.5px solid var(--ink);line-height:1.3;margin-left:3px}
+.legTier.t-a{background:#d7f5e5;color:#116b43}
+.legTier.t-s{background:#ffe680;color:#7a4300}
+.legTier.t-ss{background:#ffd0b0;color:#9c2c0e}
+.legTier.t-sss{background:linear-gradient(135deg,#fff08a,#ffb833);color:#701f00;box-shadow:0 1px 0 #c97a00}
+
 
 
 
@@ -1200,10 +1206,34 @@ function roundCost(n){
  if(n>=10000)return Math.round(n/500)*500;
  return Math.round(n/100)*100
 }
+function levelPayBonus(m){
+ // Progressive salary hike on EVERY level-up, job unlock, master promotion & producer promotion!
+ const lvWeight=lv=>lv<=1?0:lv===2?160:lv===3?370:lv===4?640:990+(lv-5)*380;
+ if(!m.career)return lvWeight(m.lv||1);
+ let bonus=0,unlocked=0;
+ for(let j=0;j<m.career.levels.length;j++){
+  const lv=m.career.levels[j]||0;
+  if(!lv)continue;
+  if(j<4){
+   unlocked++;
+   bonus+=lvWeight(lv);
+  }else if(j<8){
+   // Master professions: immediate raise on promotion + steep raise per level
+   bonus+=lv*340+Math.max(0,lv-1)*120;
+  }else{
+   // All-round producer: executive salary tier
+   bonus+=lv*520+Math.max(0,lv-1)*200;
+  }
+ }
+ // Cross-training into additional base jobs also raises salary
+ if(unlocked>1)bonus+=(unlocked-1)*140;
+ return bonus
+}
 function salaryOf(m){
  if(m.volunteer||isFanId(m.id))return 0;
- const base=m.id===38?(650+paidLevels(m)*85+(m.raise||0)):(340+paidLevels(m)*115+payGrade(m.id)*28+(m.raise||0));
- const eliteMul=1+(m.eliteCount||0)*.22;
+ const lvBonus=levelPayBonus(m);
+ const base=m.id===38?(680+Math.round(lvBonus*.85)+(m.raise||0)):(360+lvBonus+payGrade(m.id)*28+(m.raise||0));
+ const eliteMul=Math.pow(1.28,m.eliteCount||0);
  return Math.max(100,Math.round(base*eliteMul*inflationMult()/10)*10)
 }
 function resting(m){return (m.off||0)>G.week}
@@ -3798,14 +3828,16 @@ function doEliteTrain(staffIdx,trackId){
  if((m.eliteCount||0)>=8)return toast(who(m.id)+' 已完成全部 8 次海外顶级深造！');
  const cost=eliteTrainCost(m);
  if(G.cash<cost)return toast('资金不足！海外深造需要 '+cash(cost));
+ const beforeMon=salaryOf(m)*4;
  G.cash-=cost;G.spent=(G.spent||0)+cost;
  m.eliteCount=(m.eliteCount||0)+1;
  m.eliteBonus??=[0,0,0,0];
  if(tr.stat===-1){for(let k=0;k<4;k++)m.eliteBonus[k]+=tr.add}
  else m.eliteBonus[tr.stat]+=tr.add;
  m.energy=100;
+ const afterMon=salaryOf(m)*4,monAdd=afterMon-beforeMon;
  save();hud();tone('cheer');
- toast('✈️ '+who(m.id)+' 完成「'+tr.name+'」深造！属性突破上限（花费 '+cash(cost)+'）');
+ toast('✈️ '+who(m.id)+' 完成「'+tr.name+'」深造！属性突破上限'+(monAdd>0?' · 📈 月薪 +'+cash(monAdd)+'（现 '+cash(afterMon)+'/月）':''));
  eliteTrainUI(staffIdx)
 }
 
@@ -3814,7 +3846,7 @@ function eliteTrainUI(staffIdx){
  const cnt=m.eliteCount||0,cost=eliteTrainCost(m),eb=m.eliteBonus||[0,0,0,0];
  panel('✈️ 海外顶级深造','team',
   '<div class="row">'+portrait(m.id,56)+'<div class="grow">'+h3(esc(who(m.id)),'已深造 '+cnt+' / 8 次')+'<small>当前四维：'+kinds.map((k,i)=>k+' '+skillOf(m,i)+(eb[i]?'(+'+eb[i]+')':'')).join(' · ')+'</small></div></div>'+
-  tip('专为后期高难度动态评委打造的突破上限特训！可突破普通满级瓶颈，让顶尖大咖冲刺 120～160+ 传奇属性。')+
+  tip('专为后期高难度动态评委打造的突破上限特训！每次深造都会突破属性上限，同时该员工月薪也会随身价上涨 28%。')+
   (cnt>=8?tip('该员工已完成全部 8 次海外深造，达到宗师极限！',true):
    ELITE_TRACKS.map(tr=>tile('doElite:'+staffIdx+':'+tr.id,icon('trophy',30),tr.name,tr.desc,pill(cash(cost)),G.cash<cost)).join(''))+
   btn('member:'+staffIdx,'返回员工档案'))
@@ -3942,11 +3974,25 @@ const roster=[
  ['白帆','系统策划',21,16,7,6],['桃酥','动效设计',8,12,22,8,'女'],['路遥','客户端开发',10,23,11,6],['弦月','声音设计',13,6,8,23,'女'],
  // Admirer fan recruits: 0 salary, low initial stats, unlocked via fan-driven events.
  ['阿橘','慕名粉丝',6,4,5,4],['小饼','慕名粉丝',4,7,4,5,'女'],['呆毛','慕名粉丝',5,4,7,4],['汽水糖','慕名粉丝',4,4,5,7,'女'],
- // Special legendary/unique recruits unlocked via milestone conditions or chain news.
- ['乔不斯','世界级开发者',36,34,34,30],['大猩猩','神秘程序员',26,30,22,22],['宫本叔','像素创意大师',38,28,34,30],
- ['法老王','千年传奇法老',42,34,40,38],
- ['卡神','3D图形教父',36,48,42,30],['小岛监督','电影叙事鬼才',48,34,44,42],['马斯克','火星跨界狂人',44,46,36,36]
+ // Special legendary/unique recruits with fixed god-tier base stats (A+/S/SS/SSS).
+ ['乔不斯','世界级开发者',78,74,72,56],['大猩猩','神秘程序员',46,56,38,40],['宫本叔','像素创意大师',82,54,68,56],
+ ['法老王','千年传奇法老',112,96,110,102],
+ ['卡神','3D图形教父',72,120,88,60],['小岛监督','电影叙事鬼才',106,68,96,90],['马斯克','火星跨界狂人',126,130,104,100]
 ];
+const LEGEND_TIERS={
+ 36:{code:'A+',name:'稀世彩蛋',cls:'a'},
+ 37:{code:'S',name:'行业巨擘',cls:'s'},
+ 35:{code:'S',name:'行业巨擘',cls:'s'},
+ 39:{code:'SS',name:'跨界教父',cls:'ss'},
+ 40:{code:'SS',name:'跨界教父',cls:'ss'},
+ 38:{code:'SSS',name:'殿堂神话',cls:'sss'},
+ 41:{code:'SSS',name:'殿堂神话',cls:'sss'}
+};
+function legendTier(id){return LEGEND_TIERS[id]||null}
+function legendBadge(id,full=false){
+ const t=legendTier(id);if(!t)return '';
+ return '<span class="legTier t-'+t.cls+'">'+t.code+(full?' · '+t.name:'')+'</span>'
+}
 const FAN_IDS=[31,32,33,34];
 const SPECIAL_IDS=[35,36,37,38,39,40,41];
 const isFanId=id=>id>=31&&id<=34;
@@ -4062,11 +4108,24 @@ function parseSaveCode(input){
  if(!validSaveObj(obj))throw new Error('存档内容损坏或缺少团队/作品数据');
  return obj
 }
+function syncLegendFloors(){
+ const fixOne=m=>{
+  if(!m||!isSpecialId(m.id)||!roster[m.id])return;
+  const fixed=roster[m.id].slice(2,6);
+  const cur=Array.isArray(m.baseSkills)&&m.baseSkills.length===4?m.baseSkills:fixed;
+  m.baseSkills=[0,1,2,3].map(k=>Math.max(fixed[k],cur[k]||0));
+  m.legend=true
+ };
+ if(Array.isArray(G.staff))G.staff.forEach(fixOne);
+ if(G.news?.archive)Object.values(G.news.archive).forEach(fixOne);
+}
 function applyLoadedSave(obj){
  G={...fresh(),...obj};
  G.news={...blankNews(),...G.news};
+ syncLegendFloors();
  if(typeof migrateRatings==='function')migrateRatings();
  if(typeof restoreIncome==='function')restoreIncome();
+syncLegendFloors();
  if(typeof initPlatforms==='function')initPlatforms();
  if(typeof initTrade==='function')initTrade();
  if(typeof initAudience==='function')initAudience();
@@ -4162,6 +4221,7 @@ function restoreIncome(){if(G.studio===1&&G.staff.length===5)G.legacyFifth=true;
  checkMove()
 }
 restoreIncome();
+syncLegendFloors();
 
 function aim(){return missions[G.mission]}
 function isDev(){return G.job?.type==='game'}
@@ -4954,10 +5014,7 @@ function checkBlackout(j){
  return true
 }
 function legendOffer(id){
- const avg=[0,1,2,3].map(k=>G.staff.reduce((s,m)=>s+skillOf(m,k),0)/Math.max(1,G.staff.length));
- const mult=id===41?1.52:id===40?1.48:id===39?1.45:id===38?1.42:id===35?1.35:id===36?1.20:1.32;
- const floorBase=roster[id].slice(2,6);
- const baseSkills=[0,1,2,3].map(k=>Math.max(floorBase[k],ri(avg[k]*mult+(floorBase[k]-24)*.25)));
+ const baseSkills=roster[id].slice(2,6);
  const baseFee=id===41?5000000:id===40?2600000:id===39?1800000:id===38?75000:id===35?62000:id===36?12000:48000;
  const inf=typeof inflationMult==='function'?Math.pow(inflationMult(),id>=39?.72:.92):1;
  const fee=typeof roundCost==='function'?roundCost(baseFee*inf):ri(baseFee*inf);
@@ -8315,7 +8372,7 @@ function growthDiff(m,target){
   const delta=skillOf(future,k)-skillOf(m,k);
   return delta?'<span class="'+(delta>0?'good':'bad')+'">'+name+' '+signed(delta)+'</span>':''
  }).filter(Boolean);
- return (attrs.length?attrs.join(' · '):'属性不变')+(salaryDiff?' · 周薪 '+signed(salaryDiff):'')
+ return (attrs.length?attrs.join(' · '):'属性不变')+(salaryDiff?' · 月薪 '+signed(salaryDiff*4):'')
 }
 function currentSkill(m,i){
  const p=careerOf(m),job=p.job,s=professions[job],lvl=p.levels[job],max=lvl>=careerCap(job);
@@ -8995,9 +9052,10 @@ function revealLesson(m,r,f){
   const changes=kinds.map((key,k)=>[key,skillOf(m,k)-r.before[k]]).filter(([,value])=>value);
   const gains=changes.map(([key,v])=>'<b>'+key+' +'+v+'</b>').join('');
   const level=roleLevel(m),unlocked=r.job<4&&level===5?'已解锁'+professions[r.job+4].name:r.job<4&&level===3&&careerOf(m).levels.slice(0,4).every(v=>v>=3)?'已解锁全能制作人':'';
+  const monDiff=(salaryOf(m)-r.salary)*4;
   body='<div class="line"><h3 class="good">培训成功！</h3><b>'+professions[r.job].skill+' Lv.'+level+'</b></div>'+
    '<div class="lessonGains">'+gains+'</div>'+
-   '<p>'+skillImpact(m,r.job)+' · 周薪 +'+(salaryOf(m)-r.salary)+'</p>'+
+   '<p>'+skillImpact(m,r.job)+(monDiff>0?' · 📈 <b>月薪 +'+cash(monDiff)+'</b>（现 '+cash(salaryOf(m)*4)+'/月）':'')+'</p>'+
    (unlocked?'<b class="good">'+unlocked+'</b>':'')+
    '<small>本次消耗　'+courseCost({price:r.paid,practice:r.practice,ideas:r.ideas})+'</small>'
  }else{
@@ -9693,7 +9751,7 @@ function teamUI(){
  const photo=seasidePicture();
  let s=totals(),infM=typeof inflationMult==='function'?inflationMult():1;
  panel('制作团队','team',appearanceOptions()+(infM>1.05?tip('📈 第 '+(1+floor((G.week||0)/48))+' 年人力通胀 ×'+infM.toFixed(1)+' · 当前全员月薪 '+cash(monthlySalary())+'（每月 5 号自动扣款）',true):'')+(G.staff.length>deskCount()?tip('旧档成员全部保留。'+deskCount()+' 台电脑以外的同事在协作位工作，空位腾出后自动补位。'):'')+h3('全队能力',G.staff.length+' / '+cap()+' 人　月薪 '+cash(monthlySalary())+'（每月5号扣）')+stats(kinds.map((k,i)=>[k,s[i]]))+teamExtras()+professionHint(teamEffects())+
- G.staff.map((m,i)=>tile('member:'+i,portrait(m.id,41),esc(who(m.id))+'　Lv.'+roleLevel(m)+(m.volunteer||isFanId(m.id)?' · ¥0/月':''),profileRole(m)+' · 月薪 '+(salaryOf(m)?cash(salaryOf(m)*4):'¥0')+' · 心情 '+morale(m)+' · '+stateOf(m,i),pill(roleLevel(m)===careerCap(careerOf(m).job)?'转职':'技能'))).join('')+
+ G.staff.map((m,i)=>tile('member:'+i,portrait(m.id,41),esc(who(m.id))+' '+legendBadge(m.id)+'　Lv.'+roleLevel(m)+(m.volunteer||isFanId(m.id)?' · ¥0/月':''),profileRole(m)+' · 总分 '+scoreStaff(m)+' · 月薪 '+(salaryOf(m)?cash(salaryOf(m)*4):'¥0')+' · 心情 '+morale(m)+' · '+stateOf(m,i),pill(roleLevel(m)===careerCap(careerOf(m).job)?'转职':'技能'))).join('')+
  '<div class="flex">'+btn('beach','<img class="snapshot" width="36" height="27" alt="" src="'+photo+'">海边合影')+
  btn('hire',G.staff.length<cap()?'＋ 招聘成员':'人才市场','btn primary')+'</div>'+(G.staff.length>=cap()&&G.studio<4?btn('expand',G.studio===3?'查看摩天大厦扩建':'查看搬迁进度'):''))
 }
@@ -9707,7 +9765,7 @@ function memberUI(i){
  let m=G.staff[i];
  if(!m)return teamUI();
  const canFire=G.staff.length>2;
- panel('员工档案','team',`<div class="row">${portrait(m.id,66)}<div><h3>${esc(who(m.id))}　Lv.${roleLevel(m)}</h3><small>${profileRole(m)}　月薪 ${salaryOf(m)?cash(salaryOf(m)*4)+'（每月5号扣）':'¥0（免费粉丝）'}</small></div></div>`+
+ panel('员工档案','team',`<div class="row">${portrait(m.id,66)}<div><h3>${esc(who(m.id))} ${legendBadge(m.id,true)}　Lv.${roleLevel(m)}</h3><small>${profileRole(m)} · 总分 ${scoreStaff(m)} · 月薪 ${salaryOf(m)?cash(salaryOf(m)*4)+'（每月5号扣）':'¥0（免费粉丝）'}</small></div></div>`+
  energyInfo(m)+(m.id>=13?btn('renameStaff:'+m.id,'修改名牌','calLink'):'')+
  (m.id===2&&!G.classic?'<div class="line looks"><small>造型</small><div class="flex">'+
  ['黑色 T 恤','银灰外套'].map((label,k)=>btn('outfit:'+k,label,'opt'+(!!k===!!G.jiediJacket?' on':''))).join('')+'</div></div>':'')+
@@ -9817,7 +9875,7 @@ function hireUI(){
  const legends=unlockedLegendsAvailable();
  const legendCard=legends.length?('<div class="sequelBox">'+h3('🌟 已结识传奇名片夹','随时诚邀加盟，无需刷随机池')+legends.map(id=>{
   const off=legendOffer(id),full=G.staff.length>=cap();
-  return tile('inviteLegend:'+id,portrait(id,44),esc(who(id))+' · '+roster[id][1],'综合能力 '+scoreStaff(off)+' · 月薪 '+cash(salaryOf(off)*4)+'（每月5号扣）',pill(full?'工位已满':'签约 '+cash(off.fee)),false,'recruitRow fanRecruit')
+  return tile('inviteLegend:'+id,portrait(id,44),esc(who(id))+' '+legendBadge(id)+' · '+roster[id][1],'固定神级初始总分 '+scoreStaff(off)+' · 月薪 '+cash(salaryOf(off)*4)+'（每月5号扣）',pill(full?'工位已满':'签约 '+cash(off.fee)),false,'recruitRow fanRecruit')
  }).join('')+'</div>'):'';
  const infMul=typeof inflationMult==='function'?inflationMult():1;
  panel('招聘中心','team',legendCard+h3('选择招聘预算',deskCount()+' 台电脑 · '+G.staff.length+' 人')+
@@ -9982,9 +10040,12 @@ function legendEventUI(){
  const altLabel=ev.reinvite?'先回招聘中心':(isMusk||isKojima||isCarmack?'互留名片（粉丝 +800 · 灵感 +15 · 解锁后续邀请）':isPharaoh?'送一箱限量汽水婉拒（粉丝 +220 · 灵感 +15）':isGorilla?'送一串香蕉婉拒（粉丝 +60 · 灵感 +3）':isJobs?'互留名片（灵感 +8 · 解锁后续招聘）':'虚心请教（灵感 +10 · 解锁后续招聘）');
  const hireLabel=full?'工位已满（可先留印记）':isPharaoh?'👑 恭迎法老入座（供奉 '+cash(offer.fee)+'）':isGorilla?'🍌 破格录用（香蕉费 '+cash(offer.fee)+'）':'🌟 诚邀加盟（签约 '+cash(offer.fee)+'）';
  const monSal=salaryOf(offer)*4;
+ const normStaff=G.staff.filter(m=>!isFanId(m.id)&&!isSpecialId(m.id));
+ const normAvg=normStaff.length?normStaff.reduce((s,m)=>s+scoreStaff(m),0)/normStaff.length:recruitBase();
+ const leadPct=normAvg>0?ri((scoreStaff(offer)/normAvg-1)*100):100;
  panel(headline,'trophy',
-  '<div class="interviews joined">'+portrait(id,82)+'<b>'+esc(who(id))+' · '+roster[id][1]+'</b></div>'+
-  '<div class="chatPaper" style="cursor:default"><span>'+quote+'</span><small>综合能力 '+scoreStaff(offer)+' · 远超常规候选人</small></div>'+
+  '<div class="interviews joined">'+portrait(id,82)+'<b>'+esc(who(id))+' '+legendBadge(id,true)+' · '+roster[id][1]+'</b></div>'+
+  '<div class="chatPaper" style="cursor:default"><span>'+quote+'</span><small>固定神级初始总分 '+scoreStaff(offer)+(leadPct>0?' · 领先普通团队均值 +'+leadPct+'%':'')+'（可继续升级与海外深造）</small></div>'+
   stats(kinds.map((k,n)=>[k,skillOf(offer,n)]))+
   tip((isPharaoh?'全游天花板级神级大佬！月供奉仅 '+cash(monSal)+'/月，开发神秘/探险题材品质 +3，且更容易触发「我来灵感了」！':isGorilla?'能力较为优秀、月薪实惠（'+cash(monSal)+'/月），且自由活动时会随机拉办公室任意同事去隐蔽角落嘿咻！':'各项能力全面领先当前团队！月薪 '+cash(monSal)+'/月（每月 5 号扣款）。')+(full?'<br>当前工位已满，可先选择留名片/婉拒，腾出工位后随时在人才市场返聘。':''),full)+
   '<div class="flex">'+btn('legendPick:0',altLabel)+btn('legendPick:1',hireLabel,'btn primary',full||G.cash<offer.fee)+'</div>',true)
