@@ -1,4 +1,4 @@
-const CACHE_NAME = 'soda-game-v30-sal-cache';
+const CACHE_NAME = 'soda-game-v30-fix1-cache';
 const ASSETS = [
   './',
   './index.html',
@@ -24,6 +24,21 @@ self.addEventListener('activate', event => {
 
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
+  const url = new URL(event.request.url);
+  const isHtml = event.request.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('.html');
+  if (isHtml) {
+    // 页面 HTML 采用 Network-First：有网立刻拉最新修复版，断网回退离线缓存
+    event.respondWith(
+      fetch(event.request).then(resp => {
+        if (resp && resp.status === 200 && resp.type === 'basic') {
+          const clone = resp.clone();
+          caches.open(CACHE_NAME).then(c => c.put(event.request, clone));
+        }
+        return resp;
+      }).catch(() => caches.match(event.request))
+    );
+    return;
+  }
   event.respondWith(
     caches.match(event.request).then(cached => {
       const fetchPromise = fetch(event.request).then(resp => {
