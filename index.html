@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<meta name="theme-color" content="#7bd1f4"><title>汽水游戏社 · 街角小屋 V2.1</title>
+<meta name="theme-color" content="#7bd1f4"><title>汽水游戏社 · V3.0 帝国篇</title>
 <style>*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{--ink:#243451;--cream:#fff8df;--y:#ffce49;--shade:#364467;--mint:#3ca997;--muted:#61738b;--pad:clamp(12px,2vw,32px);color:#243451;font-family:"Microsoft YaHei","PingFang SC","Noto Sans SC",system-ui,sans-serif;font-weight:700}
 html,body{height:100%;color:#243451!important;font-family:"Microsoft YaHei","PingFang SC","Noto Sans SC",system-ui,sans-serif}
@@ -764,6 +764,23 @@ input{min-width:0;padding:10px 11px;background:white;color:var(--ink);border:2px
 .volChip.on{background:#ffd85c;color:#6e2d08}
 .volChip.mute{background:#e3e8f2;color:#52637d}
 
+/* Save backup & dynamic review banner */
+.backupCard{display:grid;gap:8px;padding:10px 11px;border:2px solid #8eb5c9;border-radius:10px;background:#eef8ff}
+.backupCard small{font-size:12px;color:#415f77;line-height:1.45}
+.saveSummary{padding:8px 10px;border:2px solid #c9b28a;border-radius:8px;background:#fff8e3;font-size:13px;color:var(--ink);line-height:1.45}
+.saveCodeBox{width:100%;min-height:112px;padding:8px 10px;border:2px solid var(--ink);border-radius:8px;background:#fffdf6;color:var(--ink);font:12px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;resize:vertical;word-break:break-all;box-sizing:border-box}
+.eraJudgeBox{display:grid;gap:4px;padding:8px 10px;border:2px solid #caa878;border-radius:8px;background:#fff6dc;font-size:12px;color:#5a3f22;line-height:1.45}
+.eraJudgeBox b{color:#263754}
+.eraTag{display:inline-block;padding:1px 6px;border-radius:5px;font-weight:800;font-size:11px;margin-right:4px}
+.eraTag.warn{background:#ffe0d9;color:#a52a22;border:1px solid #d97c6c}
+.eraTag.good{background:#d7f5e5;color:#126e45;border:1px solid #5eb58c}
+.eraTag.myth{background:#fff0a6;color:#8c4500;border:1px solid #d99c26}
+.luxIcon{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;font-size:24px;flex-shrink:0}
+.liveOpCard{display:grid;gap:8px;background:#fffaf0;border-color:#d5a76a}
+.addonBox{display:grid;gap:6px;background:#fff7e3;border-color:#d9a64c}
+
+
+
 
 
 </style>
@@ -1014,7 +1031,9 @@ const wardrobe={
  31:['#ff9f43','#54342b','#9c6644','crop'],32:['#ff7ea5','#3b273c','#8a5374','tail'],
  33:['#54c2a9','#28384d','#5e7fa0','quiff'],34:['#ffd154','#4a314d','#9e6aa3','tail'],
  35:['#1e2334','#8c96a8','#d8e0ec','jobs'],36:['#3c825e','#382620','#6c4e41','gorilla'],
- 37:['#e58f38','#282d40','#66708a','part'],38:['#f7eed2','#26489a','#f5c63c','pharaoh']
+ 37:['#e58f38','#282d40','#66708a','part'],38:['#f7eed2','#26489a','#f5c63c','pharaoh'],
+ 39:['#2f5b9e','#3a4459','#7fc7ff','quiff'],40:['#2b2d3b','#1f2433','#b8c2d4','glasses'],
+ 41:['#1c2331','#2a2f3d','#ff6b4a','part']
 };
 function person(x,y,id=0,action=0,face=1,portrait=false){
  if(!wardrobe[id]||(G.classic&&id<12))return classicPerson(x,y,id,action,face,portrait);
@@ -1175,7 +1194,9 @@ function resting(m){return (m.off||0)>G.week}
 function skillId(id){let a=roster[id].slice(2,6);return a.indexOf(Math.max(...a))}
 function skillOf(m,i){
  const n=m.baseSkills?.[i]??roster[m.id][i+2];
- return n+((m.career?.legacy??m.lv)-1)*(n>=16?4:2)+careerBoost(m,i)+(m.insight||0)+(skillId(m.id)===i?(m.talent||0):0)
+ const elite=m.eliteBonus?.[i]||0;
+ const emp=typeof empireSkillBonus==='function'?empireSkillBonus(i):0;
+ return n+((m.career?.legacy??m.lv)-1)*(n>=16?4:2)+careerBoost(m,i)+(m.insight||0)+(skillId(m.id)===i?(m.talent||0):0)+elite+emp
 }
 function canRecruit(id){
  let saved=G.news.archive[id];
@@ -1727,8 +1748,9 @@ function hardwareReady(){return !!newest()||!!rack().build||(G.week>=144&&G.work
 function hardwareDue(){return !!rack().build&&G.week>=rack().build.due}
 function ownMachine(id){
  const model=rack().models[-id-1],successor=rack().models[-id]?.birth??Infinity;
+ const cw=typeof consoleWarBonus==='function'?consoleWarBonus():{q:0,rate:0};
  return {...model,id,own:true,family:2,sys:2,gate:-1,unlocked:true,line:'自研主机',fee:0,
-   rate:1.25+levelSum(model.lv)*.034+Math.min(.42,model.units/3500),successor,retire:successor+48}
+   rate:1.25+levelSum(model.lv)*.034+Math.min(.42,model.units/3500)+cw.rate,successor,retire:successor+48}
 }
 function ownList(){return (G.hardware?.models||[]).map(m=>ownMachine(m.id)).reverse()}
 const levelSum=lv=>lv.reduce((x,y)=>x+y,0);
@@ -1738,7 +1760,8 @@ function specOf(m){
 }
 function hardwareProfile(m,genre,size){
  const lv=specOf(m).slice(),[cpu,gpu,ram,ssd]=lv;
- const match=weightedPart[genre],q=m.own?1+gpu+floor((cpu+ram)/2)+floor(lv[match]/2):0;
+ const cw=typeof consoleWarBonus==='function'?consoleWarBonus():{q:0,rate:0};
+ const match=weightedPart[genre],q=m.own?1+gpu+floor((cpu+ram)/2)+floor(lv[match]/2)+cw.q:0;
  return {lv,own:!!m.own,match,quality:q,fix:m.own?floor((cpu+1)/2):0,
   reach:m.own?3+2*ssd+ram:0,fps:tiers[0][cpu],resolution:tiers[1][gpu],
   actors:tiers[2][ram],maps:tiers[3][ssd]*(size+1)}
@@ -2399,9 +2422,9 @@ function projectTotals(j){
 }
 // Each parcel represents exactly one point. The simulation books it immediately
 // for save safety; the HUD reveals it only in the frame that the icon lands.
-const pulseRates=[[1.5,2,.5],[.8,1.5,.3],[.5,1,.2]];
+const pulseRates=[[1.5,2,.5],[.8,1.5,.3],[.5,1,.2],[.38,.75,.16]];
 function pointInterval(boost,turn){
- const [lo,hi,fast]=pulseRates[G.studio-1];
+ const [lo,hi,fast]=pulseRates[Math.min(pulseRates.length-1,Math.max(0,(G.studio||1)-1))];
  return 1000*(boost?fast:lo+(hi-lo)*((turn*.61803399+.25)%1))
 }
 let parcels=[],impacts=[],parcelJob=null,paintedParcels=false,freezeAt=null;
@@ -2573,31 +2596,79 @@ function migrateRatings(){
  }
  G.ratingVersion=1
 }
+function eraStandard(j){
+ const year=1+floor((G.week||0)/48);
+ const dev=typeof deviceFor==='function'?deviceFor(j):null;
+ const gen=Math.max(1,dev?.gen||1);
+ // Scale expectation rises with year, console generation, studio tier & AAA ambition.
+ const scaleBias=(j?.size>=3?.75:j?.size===2?.28:0)+(G.studio>=4?.55:G.studio===3?.25:0);
+ const era=Math.min(9,Math.max(0,year-1)*.92+Math.max(0,gen-1)*.45+scaleBias);
+ return {
+  year,gen,era,
+  strictness:ri((1+era*.3)*100)/100,
+  qRef:66+era*21,
+  aRef:28+era*11.5,
+  eRef:46+era*27,
+  sRef:68+era*40
+ }
+}
 function judgeGame(j){
- const limit=awardLimit(),fitValue=fit(j)?.55:isClash(j)?-1.4:0;
+ const limit=awardLimit(),fitValue=fit(j)?.42:isClash(j)?-1.45:0;
  const abilityAvg=j.teamBase??recruitBase();
  const volume=j.output?.weeks?j.output.sum.reduce((a,b)=>a+b,0)/(4*j.output.weeks):abilityAvg*1.4;
  const tier=(v,marks)=>marks.filter(t=>v>=t).length;
+ const std=eraStandard(j);
  const team=tier(abilityAvg,[45,58,75]),work=tier(volume,[63,78,100]);
  const level=['入门','熟练','专业','大师'];
  const grade={team:level[team],work:level[work],average:ri(abilityAvg*10)/10,volume:ri(volume*10)/10};
- const scale=Math.min(1,.63+.068*team+.058*work);
+ // Aesthetic fatigue: repeating the same genre/topic recently without being an official sequel.
+ const recent=(G.works||[]).slice(0,3);
+ let fatigue=false;
+ if(j.sequelOf==null&&recent.length){
+  const sameLast=recent[0].genre===j.genre||recent[0].topic===j.topic;
+  const repeatGenre=recent.filter(w=>w.genre===j.genre).length>=2;
+  const repeatTopic=recent.filter(w=>w.topic===j.topic).length>=2;
+  if(sameLast||repeatGenre||repeatTopic)fatigue=true;
+ }
+ // Sequel benchmark: sequels are judged against their predecessor.
+ let sequelState='';
+ let prevWork=null;
+ if(j.sequelOf!=null){
+  prevWork=(G.works||[]).find(w=>w.id===j.sequelOf)||(G.works||[]).find(w=>w.genre===j.genre&&w.topic===j.topic)||null;
+  if(prevWork){
+   const prevPow=(prevWork.quality||60)+(prevWork.review?.grade?.volume||60);
+   const curPow=(j.quality||0)+volume;
+   if(curPow<prevPow*1.08)sequelState='stale';
+   else if(curPow>=prevPow*1.2)sequelState='evolved';
+  }
+ }
  const cap=Math.min(limit,isClash(j)?6.4:10);
  const scores=stages.map((_,k)=>{
   const staff=j.skills?.[k]||0,ability=j.leads?.[k]?.points??staff/4;
   const effort=j.output?.weeks>0?j.output.sum[k]/j.output.weeks:staff*1.15;
   const bugs=j.bugs*[.10,.35,.13,.10][k];
-  const raw=2.15+.028*Math.min(115,j.quality)+.055*Math.min(65,ability)+
-   .025*Math.min(108,effort)+.008*Math.min(130,staff)+fitValue+(k===fieldFocus[j.genre]?.20:0)
-   +(j.master&&!j.bugs?.45:0);
-  return Math.max(1,ri(10*(Math.min(cap,raw*scale)-bugs))/10)
+  const rq=(j.quality||0)/std.qRef;
+  const ra=ability/std.aRef;
+  const re=effort/std.eRef;
+  const rs=staff/std.sRef;
+  const idx=.27*rq+.31*ra+.28*re+.14*rs;
+  let raw=idx<=1?2.35+5.45*Math.pow(Math.max(0,idx),.88):7.8+2.35*(1-Math.exp(-(idx-1)*1.45));
+  raw+=fitValue+(k===fieldFocus[j.genre]?.18:0)+(j.master&&!j.bugs?.28:0);
+  if(fatigue)raw-=(k===0||k===2)?.65:.25;
+  if(sequelState==='stale')raw-=.65;
+  else if(sequelState==='evolved')raw+=.30;
+  // Reaching 9.9-10.0 requires zero bugs and strong match in modern eras.
+  const hardCap=(j.bugs>0||!fit(j))?Math.min(cap,9.4):cap;
+  return Math.max(1,ri(10*(Math.min(hardCap,raw)-bugs))/10)
  });
  const rating=ri(scores.reduce((s,v)=>s+v,0)*2.5+1e-7)/10;
- const heat=Math.max(1,Math.min(100,ri(rating*8+(rating>=9?22:rating>=8?12:0))));
- const multiplier=(rating>=9?2.15:rating>=8?1.66:1)*(0.38+heat/100);
- return {grade,scores,rating,limit,heat,multiplier:ri(multiplier*100)/100,fit:matchLabel(j),bugs:j.bugs}
+ const heat=Math.max(1,Math.min(100,ri(rating*7.8+(rating>=9.9?25:rating>=9.5?22:rating>=9?18:rating>=8?11:0))));
+ const multiplier=(rating>=9.9?2.85:rating>=9.5?2.45:rating>=9?2.10:rating>=8?1.64:1)*(0.38+heat/100);
+ return {grade,scores,rating,limit,heat,multiplier:ri(multiplier*100)/100,fit:matchLabel(j),bugs:j.bugs,era:std,fatigue,sequelState,prevTitle:prevWork?.title||''}
 }
 function titleRank(score,first){
+ if(score>=9.9)return '传世神作';
+ if(score>=9.5)return '白金殿堂';
  if(score>=9)return '殿堂级';
  if(score>=8)return first>=2500?'大卖':'口碑佳作';
  return score>=7?'广受好评':score>=6?'表现平稳':score>=5?'反响一般':'口碑遇冷'
@@ -2606,6 +2677,9 @@ function reviewComment(w,k){
  const score=w.review.scores[k];
  if(k===1&&w.bugs)return w.bugs+' 只程序虫影响了操作体验。';
  if(k===0&&isClash(w))return '玩法很难表现这个题材的魅力。';
+ if(k===0&&w.review.sequelState==='stale')return '相比前作《'+w.review.prevTitle+'》进步太小，玩家吐槽像换皮续作！';
+ if(k===0&&w.review.sequelState==='evolved')return '全方位超越前作《'+w.review.prevTitle+'》，真正的神级进化！';
+ if((k===0||k===2)&&w.review.fatigue)return '近期同类题材/玩法连发，玩家和评委都有些审美疲劳了。';
  if(k===0&&fit(w)&&score>=7)return '题材和玩法相互衬托，越玩越有趣。';
  return [
   ['核心玩法没撑起这个点子。','规则易懂，后半程还可以多点变化。','每个选择都有意思，想立刻再开一局。'],
@@ -2624,12 +2698,20 @@ function juryUI(w,archive=false,instant=false){
  const comments=r.scores.map((n,i)=>'<div class="critic" style="--i:'+i+'">'+
   '<div class="criticPic">'+judgePortrait(i)+'</div><div class="grow"><div class="judgeName">'+productIcon(i,20)+stages[i].label+'<small>'+['策划','技术','视觉','声音'][i]+'评委</small></div>'+
   '<small>'+reviewComment(w,i)+'</small></div><b>'+scoreText(n)+'</b></div>').join('');
- const reason=r.fit==='搭配冲突'?'玩法与题材冲突，单项最高 6.4 分。':r.limit===7.9?'新人期前三作，单项最高 7.9 分。':r.limit===8.9?'第 4、5 作单项最高 8.9 分，第 6 作起可冲击殿堂。':'四项平均分达到 9.0，即可进入殿堂。';
+ const reason=r.fit==='搭配冲突'?'玩法与题材冲突，单项最高 6.4 分。':r.limit===7.9?'新人期前三作，单项最高 7.9 分。':r.limit===8.9?'第 4、5 作单项最高 8.9 分，第 6 作起可冲击殿堂。':'9.0 殿堂 · 9.5 白金殿堂 · 9.9 传世神作（需零虫+绝佳搭配）。';
+ const tags=[];
+ if(r.fatigue)tags.push('<span class="eraTag warn">审美疲劳扣分</span>');
+ if(r.sequelState==='stale')tags.push('<span class="eraTag warn">续作换皮质疑</span>');
+ if(r.sequelState==='evolved')tags.push('<span class="eraTag good">续作神级进化</span>');
+ if(w.rating>=9.9)tags.push('<span class="eraTag myth">👑 传世神作</span>');
+ else if(w.rating>=9.5)tags.push('<span class="eraTag myth">💎 白金殿堂</span>');
+ const eraHtml=r.era?'<div class="eraJudgeBox"><b>第 '+r.era.year+' 年时代评委标尺（严格度 '+r.era.strictness.toFixed(2)+'× · '+r.era.gen+' 代机标准）</b><div>达标线：品质 '+ri(r.era.qRef)+' · 主创 '+ri(r.era.aRef)+' · 单项周均 '+ri(r.era.eRef)+'（越高越容易冲 9.5+）</div>'+(tags.length?'<div>'+tags.join('')+'</div>':'')+'</div>':'';
  const idx=G.works.indexOf(w);
  panel('海湾游戏评鉴院','trophy','<div class="jury'+(archive||instant?' past':'')+'">'+
   '<div class="row">'+art(w,46)+'<div class="grow">'+h3(esc(w.title),r.fit)+'<small>'+genres[w.genre]+' · '+topics[w.topic]+'　'+deviceLabel(w)+'</small></div>'+bugTag(w.bugs)+'</div>'+
   '<div class="judgeRows">'+comments+'</div>'+
   '<div class="verdict"><div class="judgeGrade"><div><b>综合评分</b><small>四项平均 · 满分 10</small></div><strong>'+scoreText(w.rating)+'</strong></div>'+reviewRibbon(w)+'</div>'+
+  eraHtml+
   (r.grade?'<small>团队 '+r.grade.team+' · 人均 '+r.grade.average+'　作品 '+r.grade.work+' · 单项周均 '+r.grade.volume+(w.incomeLimit?'<br>初期作品累计回款上限 10 万。':'')+'</small>':'')+
   '<small>'+reason+' 8.0 分起且首发满 2,500 份可大卖。</small>'+
   btn(archive?'book:'+idx:'seeSales',archive?'返回作品详情':'查看首发成绩 ›','btn primary')+'</div>',!archive)
@@ -3286,7 +3368,7 @@ function contractBeat(j,crew,dt){
   delete j.pool;
   delete j.unitCost
  }
- const [,,fast]=pulseRates[G.studio-1];
+ const [,,fast]=pulseRates[Math.min(pulseRates.length-1,Math.max(0,(G.studio||1)-1))];
  if(boost&&!j.lastBoost)j.beatLeft=Math.min(j.beatLeft,fast*1000);
  j.lastBoost=boost;
  j.beatLeft-=dt;
@@ -3319,7 +3401,507 @@ function contractWork(j){
  '<small>每个图标落下时，对应一栏增加 1 点。员工更容易交付擅长的项目，进入忘我状态时出点更快。</small></div>'
 }
 
-const $=id=>document.getElementById(id),fmt=n=>Math.floor(n).toLocaleString('en-US'),cash=n=>'¥'+fmt(n),short=n=>n>=1000000?(n/10000).toFixed(n<10000000?1:0)+'万':fmt(n);
+// V3.0 Empire Expansion: AAA Addons, LiveOps/Gacha, Console War, Skyscraper, Buyouts, Theme Park, Elite Training & Boss Luxury.
+const AAA_ADDONS=[
+ {id:'mocap',name:'好莱坞动捕棚',cost:2200000,quality:22,bugs:2,gain:.18,desc:'顶级动作捕捉与表情扫描：品质 +22，销量 +18%，程序虫 +2'},
+ {id:'symphony',name:'伦敦交响乐团配乐',cost:1800000,quality:18,bugs:0,gain:.15,desc:'百人实录原声配乐：品质 +18，销量 +15%，音乐点数大幅提升'},
+ {id:'engine',name:'次世代自研引擎模块',cost:3500000,quality:28,bugs:-3,gain:.22,desc:'光追与物理管线全面升级：品质 +28，销量 +22%，程序虫 −3'}
+];
+
+const RIVAL_DEALS=[
+ {name:'圆桌工坊',cost:20000000,weeklyDiv:450000,perk:'全队创意 +4 · 永久不再撞档期',stat:0,bonus:4},
+ {name:'玻璃岛',cost:38000000,weeklyDiv:850000,perk:'全队美术 +5 · 永久不再撞档期',stat:2,bonus:5},
+ {name:'青枣社',cost:65000000,weeklyDiv:1450000,perk:'全队音效 +6 · 永久不再撞档期',stat:3,bonus:6},
+ {name:'飞鱼制作组',cost:110000000,weeklyDiv:2400000,perk:'全队程序 +8 · 永久不再撞档期',stat:1,bonus:8},
+ {name:'灯塔互娱',cost:200000000,weeklyDiv:4600000,perk:'全球作品销量 +12% · 宿敌彻底归顺',stat:-1,bonus:12}
+];
+
+const BOSS_LUXURIES=[
+ {id:'supercar',name:'限量敞篷超跑',cost:6000000,icon:'🚗',bonus:'全队灵感触发率提升 · 解锁超跑专属骚话',morale:8},
+ {id:'yacht',name:'海湾豪华游艇',cost:28000000,icon:'🛥️',bonus:'全员精力回复加速 · 解锁「游艇秘密嘿咻」彩蛋',morale:15},
+ {id:'island',name:'私人海岛庄园',cost:88000000,icon:'🏝️',bonus:'每日自动吸粉 +350 · 解锁顶级富婆骚话与全员满精力',morale:25}
+];
+
+const CONSOLE_WAR_UPGRADES=[
+ {id:'raychip',name:'次世代光追芯片流片',cost:12000000,desc:'自研主机作品品质 +6，硬件销量倍率 +25%',qBonus:6,rateBonus:.25,units:18000},
+ {id:'exclusive',name:'砸钱签第三方独占大作',cost:18000000,desc:'立即拉升 35,000 台主机装机量，粉丝 +8,000',qBonus:3,rateBonus:.20,units:35000,fans:8000},
+ {id:'flagships',name:'铺设全球线下直营店',cost:25000000,desc:'每周稳定硬件直营分红 ¥180 万，自研平台作品销量 +15%',qBonus:2,rateBonus:.15,units:22000,weeklyDiv:1800000}
+];
+
+const ELITE_TRACKS=[
+ {id:0,name:'硅谷玩法大师班',stat:0,add:10,desc:'突破策划上限：创意永久 +10'},
+ {id:1,name:'苏黎世图形引擎院',stat:1,add:10,desc:'突破程序上限：程序永久 +10'},
+ {id:2,name:'好莱坞概念美术坊',stat:2,add:10,desc:'突破美术上限：美术永久 +10'},
+ {id:3,name:'维也纳交响乐研习',stat:3,add:10,desc:'突破音乐上限：音效永久 +10'},
+ {id:4,name:'全球大师闭关营',stat:-1,add:4,desc:'全维度突破：四项属性全部永久 +4'}
+];
+
+const LIVE_CRISES=[
+ {
+  id:'crash',title:'土豆服务器冒烟炸服！',
+  desc:'新版本上线瞬间玩家挤爆机房，全网热搜第一全是「还我补偿」！',
+  a:['紧急买备用机房 + 全服发十连抽','花费 ¥150万，保住 95% 活跃并涨口碑',1500000,.95,12,800],
+  b:['发公告致歉只补 100 钻','免费，但活跃暴跌 32%，口碑 −18',0,.68,-18,-400]
+ },
+ {
+  id:'pr',title:'策划直播嘴臭被冲爆评论区！',
+  desc:'主策在直播里说「爱玩玩不玩滚」，社区瞬间炸锅，评分一路狂掉！',
+  a:['老板娘亲自出面滑跪 + 全服送限定自选','花费 ¥200万，口碑逆转 +15，活跃回升',2000000,1.08,15,1200],
+  b:['装死冷处理等风头过去','免费，活跃骤降 38%，口碑 −24',0,.62,-24,-700]
+ },
+ {
+  id:'whale',title:'神秘中东石油佬氪穿全图鉴！',
+  desc:'一位超级土豪直播连抽 999 发满命，顺手在世界频道发了全服大红包！',
+  a:['安排专属客服 + 顺势开返场活动','免费立赚 ¥380万，活跃大涨 +18%',-3800000,1.18,10,1500],
+  b:['全服同庆发双倍掉落福利','免费立赚 ¥220万，口碑暴涨 +18，粉丝 +2,500',-2200000,1.12,18,2500]
+ }
+];
+
+const PARK_COST=100000000;
+const SKYSCRAPER_COST=50000000;
+
+function empireState(){
+ G.empire??={
+  liveOps:[],
+  liveEvent:null,
+  liveNextId:1,
+  consoleWar:{},
+  luxury:{},
+  themePark:false,
+  parkIncome:0,
+  buyoutIncome:0,
+  liveTotalIncome:0
+ };
+ G.empire.liveOps??=[];
+ G.empire.consoleWar??={};
+ G.empire.luxury??={};
+ return G.empire
+}
+
+function liveOpCap(){return G.studio>=4?4:G.studio>=3?2:1}
+
+function empireSkillBonus(stat){
+ let sum=0;
+ for(const d of RIVAL_DEALS){
+  if(d.stat===stat&&G.news?.owned?.includes(d.name))sum+=d.bonus
+ }
+ return sum
+}
+function empireSalesMult(){
+ let m=1;
+ if(G.news?.owned?.includes('灯塔互娱'))m*=1.12;
+ if(empireState().themePark)m*=1.08;
+ return m
+}
+function consoleWarBonus(){
+ const cw=empireState().consoleWar;
+ let q=0,rate=0,weeklyDiv=0;
+ for(const u of CONSOLE_WAR_UPGRADES){
+  if(cw[u.id]){q+=u.qBonus;rate+=u.rateBonus;weeklyDiv+=(u.weeklyDiv||0)}
+ }
+ return {q,rate,weeklyDiv}
+}
+function hasLuxury(id){return !!empireState().luxury[id]}
+function luxuryCount(){return BOSS_LUXURIES.filter(x=>hasLuxury(x.id)).length}
+
+function buyAaaAddon(addonId){
+ const j=G.job;if(!isDev()||j.size<2)return;
+ const a=AAA_ADDONS.find(x=>x.id===addonId);if(!a)return;
+ j.addons??={};
+ if(j.addons[a.id])return toast('该项目已经采购过「'+a.name+'」');
+ if(G.cash<a.cost)return toast('资金不足，需要 '+cash(a.cost));
+ G.cash-=a.cost;G.spent=(G.spent||0)+a.cost;j.cost+=a.cost;
+ j.addons[a.id]=true;
+ j.quality+=a.quality;
+ j.gain=(j.gain||0)+a.gain;
+ j.bugs=Math.max(0,(j.bugs||0)+a.bugs);
+ if(j.output?.sum){
+  if(a.id==='mocap')j.output.sum[2]+=160;
+  if(a.id==='symphony')j.output.sum[3]+=180;
+  if(a.id==='engine')j.output.sum[1]+=190;
+ }
+ (j.journal??=[]).push('重金采购 '+a.name+'（'+cash(a.cost)+'）');
+ save();hud();tone('cheer');
+ toast('✨ 已投入 '+cash(a.cost)+' 采购「'+a.name+'」，品质与卖相大幅跃升！');
+ projectUI()
+}
+
+function launchLiveOpFromWork(workIdx){
+ const e=empireState();
+ const w=G.works[workIdx];if(!w)return;
+ if(G.studio<2)return toast('搬进写字楼后才能开设长线网游 / 抽卡服务器！');
+ if(e.liveOps.length>=liveOpCap())return toast('同时运营上限为 '+liveOpCap()+' 款，请先停服一款或升级更高总部。');
+ if(e.liveOps.some(op=>op.workTitle===w.title))return toast('《'+w.title+'》已经在长线运营中！');
+ const setupCost=2000000;
+ if(G.cash<setupCost)return toast('资金不足！架设网游服务器需要 '+cash(setupCost));
+ G.cash-=setupCost;G.spent=(G.spent||0)+setupCost;
+ const baseDau=Math.min(30000,Math.max(6000,ri((w.first||1500)*1.1+G.fans*.12+w.rating*1100)));
+ const op={
+  id:e.liveNextId++,
+  workTitle:w.title,
+  name:w.title+' Online',
+  genre:w.genre,topic:w.topic,
+  rating:w.rating,
+  dau:baseDau,
+  rep:Math.min(95,Math.max(48,ri(w.rating*8.8))),
+  serverLv:1,
+  gachaCount:0,
+  days:0,
+  income:0,
+  lastDayIncome:0,
+  lastGachaDay:-14,
+  lastPromoDay:-7
+ };
+ e.liveOps.push(op);
+ save();hud();tone('cheer');
+ toast('🎰 《'+op.name+'》正式开服运营！每日零点自动产生持续流水！');
+ liveOpsUI()
+}
+
+function liveOpMaxDau(op){
+ return op.serverLv*32000+Math.min(80000,floor((G.fans||0)*.22))
+}
+
+function liveOpAction(opId,kind){
+ const e=empireState();
+ const op=e.liveOps.find(x=>x.id===opId);if(!op)return;
+ const capDau=liveOpMaxDau(op);
+ if(kind==='gacha'){
+  const cd=14-(op.days-(op.lastGachaDay??-14));
+  if(cd>0)return toast('新卡池筹备冷却中，还需 '+cd+' 天！');
+  const cost=1200000;
+  if(G.cash<cost)return toast('资金不足，新卡池研发需 '+cash(cost));
+  G.cash-=cost;G.spent=(G.spent||0)+cost;
+  op.gachaCount++;op.lastGachaDay=op.days;
+  const repFactor=Math.max(.35,(op.rep-15)/75);
+  const burst=Math.min(5500000,ri(op.dau*(12+op.serverLv*2.2)*repFactor*(.85+Math.random()*.35)));
+  op.dau=Math.min(capDau,ri(op.dau*1.12+2200));
+  op.rep=Math.max(20,Math.min(100,op.rep-(op.gachaCount%2===0?7:3)));
+  op.income+=burst;e.liveTotalIncome=(e.liveTotalIncome||0)+burst;
+  receive(burst);save();hud();tone(burst>=cost?'win':'bad');
+  toast((burst>=cost?'🃏 《'+op.name+'》新卡池大热！吸金 +':'📉 口碑偏低导致卡池遇冷！仅回款 ')+cash(burst)+'（活跃 '+fmt(op.dau)+'）');
+  liveOpsUI();return
+ }
+ if(kind==='server'){
+  if(op.serverLv>=5)return toast('服务器集群已升至最高 Lv.5！');
+  const cost=2000000*op.serverLv;
+  if(G.cash<cost)return toast('资金不足，升级机房需 '+cash(cost));
+  G.cash-=cost;G.spent=(G.spent||0)+cost;
+  op.serverLv++;op.rep=Math.min(100,op.rep+10);op.dau=Math.min(liveOpMaxDau(op),ri(op.dau*1.08));
+  save();hud();tone('ok');
+  toast('🖥️ 服务器已扩容至 Lv.'+op.serverLv+'！活跃上限升至 '+fmt(liveOpMaxDau(op)));
+  liveOpsUI();return
+ }
+ if(kind==='promo'){
+  const cd=7-(op.days-(op.lastPromoDay??-7));
+  if(cd>0)return toast('买量投放冷却中，还需 '+cd+' 天！');
+  const cost=1500000;
+  if(G.cash<cost)return toast('资金不足，买量推流需 '+cash(cost));
+  G.cash-=cost;G.spent=(G.spent||0)+cost;
+  op.lastPromoDay=op.days;
+  const addDau=ri(7500+Math.min(20000,G.fans*.08));
+  op.dau=Math.min(capDau,op.dau+addDau);op.rep=Math.min(100,op.rep+5);
+  addFans(ri(addDau*.06));
+  save();hud();tone('up');
+  toast('📢 全网买量生效！《'+op.name+'》活跃升至 '+fmt(op.dau));
+  liveOpsUI();return
+ }
+ if(kind==='close'){
+  e.liveOps=e.liveOps.filter(x=>x.id!==opId);
+  save();hud();tone('click');
+  toast('已体面停服《'+op.name+'》（累计流水 '+cash(op.income)+'）');
+  liveOpsUI();return
+ }
+}
+
+function liveOpsDailyTick(){
+ const e=empireState();
+ let totalDay=0;
+ for(const op of e.liveOps){
+  op.days++;
+  const capDau=liveOpMaxDau(op);
+  const decay=Math.max(.94,.986-op.days*.00022+op.serverLv*.0025+(op.rep-65)*.00025);
+  op.dau=Math.min(capDau,Math.max(1000,ri(op.dau*Math.min(1.005,decay))));
+  const arpu=1.6+op.rep*.042+op.serverLv*.38;
+  const dayRev=Math.min(1800000,ri(op.dau*arpu));
+  op.lastDayIncome=dayRev;
+  op.income+=dayRev;
+  totalDay+=dayRev;
+ }
+ if(totalDay>0){
+  e.liveTotalIncome=(e.liveTotalIncome||0)+totalDay;
+  receive(totalDay);
+ }
+ // Theme park daily revenue & fans
+ if(e.themePark){
+  const parkRev=ri(180000+Math.min(2500000,G.fans*1.65));
+  e.parkIncome=(e.parkIncome||0)+parkRev;
+  receive(parkRev);
+  if(G.day%2===0)addFans(ri(220+Math.min(1500,G.fans*.004)));
+ }
+ // Luxury daily passive perks
+ if(hasLuxury('island')){
+  addFans(350);
+  for(const m of G.staff)m.energy=Math.min(100,(m.energy??100)+18);
+ }else if(hasLuxury('yacht')){
+  for(const m of G.staff)m.energy=Math.min(100,(m.energy??100)+8);
+ }
+}
+
+function empireWeeklyTick(){
+ const e=empireState();
+ // 1. Subsidiary buyout weekly dividends
+ let divSum=0;
+ for(const d of RIVAL_DEALS){
+  if(G.news?.owned?.includes(d.name))divSum+=d.weeklyDiv
+ }
+ // 2. Console war flagship store weekly dividends
+ const cw=consoleWarBonus();
+ divSum+=cw.weeklyDiv;
+ if(divSum>0){
+  e.buyoutIncome=(e.buyoutIncome||0)+divSum;
+  receive(divSum);
+ }
+ // 3. LiveOps weekly crisis event (low-medium chance, skips if another modal pending)
+ if(e.liveOps.length&&!e.liveEvent&&!G.pendingLegend&&!G.pendingBlackout&&!G.pendingLuck&&!G.pendingFan&&!G.pendingPayroll){
+  const op=e.liveOps[floor(Math.random()*e.liveOps.length)];
+  const crashRisk=Math.max(.03,.14-op.serverLv*.025);
+  if(Math.random()<crashRisk+.07){
+   const pickIdx=Math.random()<.42?0:Math.random()<.55?1:2;
+   e.liveEvent={opId:op.id,opName:op.name,crisisIdx:pickIdx,week:G.week};
+  }
+ }
+}
+
+function resolveLiveCrisis(choice){
+ const e=empireState(),ev=e.liveEvent;
+ if(!ev){closeUI();return}
+ const op=e.liveOps.find(x=>x.id===ev.opId);
+ const c=LIVE_CRISES[ev.crisisIdx];
+ const opt=choice===0?c.a:c.b;
+ const [,,cost,dauMult,repDelta,fanDelta]=opt;
+ if(cost>0&&G.cash<cost)return toast('资金不足，需要 '+cash(cost));
+ if(cost>0){G.cash-=cost;G.spent=(G.spent||0)+cost}
+ else if(cost<0){receive(-cost);e.liveTotalIncome=(e.liveTotalIncome||0)+(-cost)}
+ if(op){
+  op.dau=Math.max(1000,ri(op.dau*dauMult));
+  op.rep=Math.max(10,Math.min(100,op.rep+repDelta));
+ }
+ if(fanDelta)addFans(fanDelta);
+ e.liveEvent=null;
+ save();hud();tone(cost<0||choice===0?'cheer':'bad');
+ closeUI();
+ toast((cost<0?'💰 石油佬狂氪 +'+cash(-cost):cost>0?'🛡️ 已花 '+cash(cost)+' 紧急公关稳住局面':'📉 玩家怒火蔓延，活跃与口碑受挫'));
+}
+
+function liveCrisisUI(){
+ const ev=empireState().liveEvent;if(!ev)return;
+ const c=LIVE_CRISES[ev.crisisIdx];
+ panel('🎰 网游运营突发事件','hot',
+  tip('涉及产品：《'+esc(ev.opName)+'》',true)+
+  h3(c.title)+'<p>'+c.desc+'</p>'+
+  tile('liveCrisis:0',icon('hot',32),c.a[0],c.a[1],pill(c.a[2]>0?cash(c.a[2]):'免费'),c.a[2]>0&&G.cash<c.a[2])+
+  tile('liveCrisis:1',icon('biz',32),c.b[0],c.b[1],pill(c.b[2]>0?cash(c.b[2]):'免费'),c.b[2]>0&&G.cash<c.b[2]),true)
+}
+
+function buySkyscraper(){
+ if(G.studio>=4)return toast('已经入驻最高级「汽水游戏大厦」！');
+ if(G.studio<3)return toast('请先搬进「超大别墅区」后再建造摩天大厦！');
+ if(G.cash<SKYSCRAPER_COST)return toast('资金不足！建造汽水游戏大厦需要 '+cash(SKYSCRAPER_COST));
+ G.cash-=SKYSCRAPER_COST;G.spent=(G.spent||0)+SKYSCRAPER_COST;
+ G.studio=4;
+ (G.moves??=[]).push({level:4,week:G.week,amount:G.gross});
+ G.arrival=4;worldKey='';recalc();save();hud();tone('cheer');
+ toast('🏙️ 耗资 5,000 万建成「汽水游戏大厦」！工位扩至 12 人，网游上限扩至 5 款！');
+ empireUI()
+}
+
+function buyRivalStudio(idx){
+ const d=RIVAL_DEALS[idx];if(!d)return;
+ G.news.owned??=[];
+ if(G.news.owned.includes(d.name))return toast('已经全资收购了「'+d.name+'」');
+ if(G.cash<d.cost)return toast('资金不足！收购「'+d.name+'」需要 '+cash(d.cost));
+ G.cash-=d.cost;G.spent=(G.spent||0)+d.cost;
+ G.news.owned.push(d.name);
+ addFans(ri(d.cost/12000));
+ save();hud();tone('cheer');
+ toast('🏢 豪掷 '+cash(d.cost)+' 全资收购「'+d.name+'」！每周自动上贡分红 '+cash(d.weeklyDiv)+'！');
+ empireUI()
+}
+
+function buyThemePark(){
+ const e=empireState();
+ if(e.themePark)return toast('汽水游戏主题公园已落成营业！');
+ if(G.cash<PARK_COST)return toast('资金不足！建造主题公园需要 '+cash(PARK_COST));
+ G.cash-=PARK_COST;G.spent=(G.spent||0)+PARK_COST;
+ e.themePark=true;
+ addFans(25000);
+ save();hud();tone('cheer');
+ toast('🎡 耗资 1 亿建成「汽水主题公园」！每日门票源源不断 + 全系销量 +8%！');
+ empireUI()
+}
+
+function buyConsoleWar(id){
+ const e=empireState();
+ const u=CONSOLE_WAR_UPGRADES.find(x=>x.id===id);if(!u)return;
+ const m=newest();
+ if(!m)return toast('请先研发推出至少一台自研主机！');
+ if(e.consoleWar[u.id])return toast('已完成「'+u.name+'」');
+ if(G.cash<u.cost)return toast('资金不足！需要 '+cash(u.cost));
+ G.cash-=u.cost;G.spent=(G.spent||0)+u.cost;
+ e.consoleWar[u.id]=true;
+ if(u.units)sellConsoles(m,u.units);
+ if(u.fans)addFans(u.fans);
+ save();hud();tone('cheer');
+ toast('🕹️ 投入 '+cash(u.cost)+' 完成「'+u.name+'」！自研主机生态大幅扩张！');
+ consoleWarUI()
+}
+
+function buyBossLuxury(id){
+ const e=empireState();
+ const item=BOSS_LUXURIES.find(x=>x.id===id);if(!item)return;
+ if(e.luxury[item.id])return toast('已经给老板娘买了「'+item.name+'」！');
+ if(G.cash<item.cost)return toast('资金不足！需要 '+cash(item.cost));
+ G.cash-=item.cost;G.spent=(G.spent||0)+item.cost;
+ e.luxury[item.id]=true;
+ for(const m of G.staff)m.energy=100;
+ addFans(ri(item.cost/15000));
+ save();hud();tone('cheer');
+ toast(item.icon+' 已为老板娘购入「'+item.name+'」！全员精力拉满，解锁全新豪门骚话与彩蛋！');
+ luxuryUI()
+}
+
+function eliteTrainCost(m){
+ const cnt=m.eliteCount||0;
+ return 2500000+cnt*1200000
+}
+
+function doEliteTrain(staffIdx,trackId){
+ const m=G.staff[staffIdx];if(!m)return;
+ const tr=ELITE_TRACKS.find(x=>x.id===trackId);if(!tr)return;
+ if((m.eliteCount||0)>=8)return toast(who(m.id)+' 已完成全部 8 次海外顶级深造！');
+ const cost=eliteTrainCost(m);
+ if(G.cash<cost)return toast('资金不足！海外深造需要 '+cash(cost));
+ G.cash-=cost;G.spent=(G.spent||0)+cost;
+ m.eliteCount=(m.eliteCount||0)+1;
+ m.eliteBonus??=[0,0,0,0];
+ if(tr.stat===-1){for(let k=0;k<4;k++)m.eliteBonus[k]+=tr.add}
+ else m.eliteBonus[tr.stat]+=tr.add;
+ m.energy=100;
+ save();hud();tone('cheer');
+ toast('✈️ '+who(m.id)+' 完成「'+tr.name+'」深造！属性突破上限（花费 '+cash(cost)+'）');
+ eliteTrainUI(staffIdx)
+}
+
+function eliteTrainUI(staffIdx){
+ const m=G.staff[staffIdx];if(!m)return teamUI();
+ const cnt=m.eliteCount||0,cost=eliteTrainCost(m),eb=m.eliteBonus||[0,0,0,0];
+ panel('✈️ 海外顶级深造','team',
+  '<div class="row">'+portrait(m.id,56)+'<div class="grow">'+h3(esc(who(m.id)),'已深造 '+cnt+' / 8 次')+'<small>当前四维：'+kinds.map((k,i)=>k+' '+skillOf(m,i)+(eb[i]?'(+'+eb[i]+')':'')).join(' · ')+'</small></div></div>'+
+  tip('专为后期高难度动态评委打造的突破上限特训！可突破普通满级瓶颈，让顶尖大咖冲刺 120～160+ 传奇属性。')+
+  (cnt>=8?tip('该员工已完成全部 8 次海外深造，达到宗师极限！',true):
+   ELITE_TRACKS.map(tr=>tile('doElite:'+staffIdx+':'+tr.id,icon('trophy',30),tr.name,tr.desc,pill(cash(cost)),G.cash<cost)).join(''))+
+  btn('member:'+staffIdx,'返回员工档案'))
+}
+
+function liveOpsUI(){
+ const e=empireState();
+ const running=e.liveOps.map(op=>{
+  const gCd=Math.max(0,14-(op.days-(op.lastGachaDay??-14)));
+  const pCd=Math.max(0,7-(op.days-(op.lastPromoDay??-7)));
+  return '<div class="card liveOpCard">'+
+  h3('🎰 '+esc(op.name),'运营第 '+op.days+' 天 · 机房 Lv.'+op.serverLv+'（上限 '+fmt(liveOpMaxDau(op))+'）')+
+  stats([['活跃玩家',fmt(op.dau)],['口碑',op.rep+' / 100'],['日流水',cash(op.lastDayIncome)],['累计吸金',cash(op.income)]])+
+  '<div class="flex">'+
+  btn('liveAct:'+op.id+':gacha',gCd?'🃏 卡池冷却('+gCd+'天)':'🃏 开新卡池 (120万)','btn primary',gCd>0||G.cash<1200000)+
+  btn('liveAct:'+op.id+':server','🖥️ 扩机房 ('+short(2000000*op.serverLv)+')','btn',op.serverLv>=5||G.cash<2000000*op.serverLv)+
+  '</div><div class="flex">'+
+  btn('liveAct:'+op.id+':promo',pCd?'📢 买量冷却('+pCd+'天)':'📢 买量拉新 (150万)','btn',pCd>0||G.cash<1500000)+
+  btn('liveAct:'+op.id+':close','停服收官','btn danger')+
+  '</div></div>'
+ }).join('');
+ const candidates=G.works.filter(w=>!e.liveOps.some(op=>op.workTitle===w.title)).slice(0,5);
+ const launchList=candidates.length?candidates.map(w=>{
+  const idx=G.works.indexOf(w);
+  return tile('launchLive:'+idx,art(w,36),'开设《'+esc(w.title)+' Online》',scoreText(w.rating)+' 分 · 建服费 ¥200万 · 每日持续流水',pill('开服 ¥200万'),G.studio<2||G.cash<2000000||e.liveOps.length>=liveOpCap())
+ }).join(''):tip('先发售至少一款作品，即可为它架设长线网游 / 抽卡服务器！');
+ panel('🎰 长线网游 / 抽卡中心','hot',
+  stats([['运营中',e.liveOps.length+' / '+liveOpCap()],['累计网游流水',cash(e.liveTotalIncome||0)]])+
+  (running||tip('目前暂无运营中的网游。从下方挑一款高分作品花 ¥200 万架设服务器即可开启持续吸金！'))+
+  h3('🚀 将已发售作品升级为长线网游','需搬入写字楼 · 建服 ¥200 万（卡池冷却 14 天）')+launchList+
+  btn('empire','前往帝国扩张中心','btn')+btn('biz','返回事务'))
+}
+
+function consoleWarUI(){
+ const e=empireState(),m=newest(),cw=consoleWarBonus();
+ panel('🕹️ 千万级自研主机霸主战','dev',
+  (m?tip('当前旗舰自研主机：<b>'+esc(m.name)+'</b>（累计装机 '+fmt(m.units)+' 台 · 生态品质 +'+cw.q+' · 销量倍率 +'+ri(cw.rate*100)+'%）',true):
+   tip('你还没有推出自研主机！请先在「研究 → 自研主机」造出第一台主机后再开启千万级平台霸主战。',true))+
+  CONSOLE_WAR_UPGRADES.map(u=>{
+   const owned=!!e.consoleWar[u.id];
+   return tile('buyConsoleWar:'+u.id,icon('trophy',32),u.name,u.desc,pill(owned?'已建成':cash(u.cost)),owned||!m||G.cash<u.cost)
+  }).join('')+
+  btn('empire','返回帝国扩张中心','btn')+btn('biz','返回事务'))
+}
+
+function luxuryUI(){
+ const e=empireState();
+ panel('💎 老板娘豪门消费','fans',
+  '<div class="row">'+ownerPortrait(56)+'<div class="grow">'+h3(ownerName,'已拥豪门资产 '+luxuryCount()+' / '+BOSS_LUXURIES.length)+'<small>钱花不完？给美少妇置办超跑、游艇和私人海岛，解锁劲爆新骚话与游艇秘密嘿咻彩蛋！</small></div></div>'+
+  BOSS_LUXURIES.map(item=>{
+   const owned=!!e.luxury[item.id];
+   return tile('buyLuxury:'+item.id,'<span class="luxIcon">'+item.icon+'</span>',item.name,item.bonus,pill(owned?'已拥有':cash(item.cost)),owned||G.cash<item.cost)
+  }).join('')+
+  btn('owner','返回老板办公室','btn')+btn('empire','前往帝国扩张中心','btn'))
+}
+
+function empireUI(){
+ const e=empireState();
+ const ownedCount=RIVAL_DEALS.filter(d=>G.news?.owned?.includes(d.name)).length;
+ const weeklyDiv=RIVAL_DEALS.reduce((s,d)=>s+(G.news?.owned?.includes(d.name)?d.weeklyDiv:0),0)+consoleWarBonus().weeklyDiv;
+ panel('👑 汽水游戏帝国中心','trophy',
+  stats([['当前资金',cash(G.cash)],['子公司',ownedCount+' / '+RIVAL_DEALS.length],['每周分红',cash(weeklyDiv)],['主题公园',e.themePark?'营业中':'未建']])+
+  h3('🏙️ 终极总部 & 主题地标','把上亿资金花在看得见的大场面上')+
+  tile('buySkyscraper',icon('logo',34),'汽水游戏大厦（Lv.4 总部）',G.studio>=4?'已入驻 12 人摩天云端总部 · 网游上限 5 款':'需先搬入别墅 · 工位扩至 12 人，网游上限扩至 5 款',pill(G.studio>=4?'已入驻':'5,000万'),G.studio>=4||G.studio<3||G.cash<SKYSCRAPER_COST)+
+  tile('buyThemePark',icon('trophy',34),'汽水游戏主题公园（1 亿地标）',e.themePark?'每日门票营业中 · 累计门票 '+cash(e.parkIncome||0)+' · 全作销量 +8%':'一次性投入 1 亿元建成主题公园：每日门票暴赚 + 吸粉 + 全作销量 +8%',pill(e.themePark?'营业中':'1 亿'),e.themePark||G.cash<PARK_COST)+
+  h3('⚡ 中后期高阶玩法快捷入口')+
+  tile('liveOps',icon('hot',32),'长线网游 / 抽卡中心','当前运营 '+e.liveOps.length+' / '+liveOpCap()+' 款 · 累计流水 '+cash(e.liveTotalIncome||0),pill('进入'))+
+  tile('consoleWar',icon('dev',32),'千万级自研主机霸主战','研发光追芯片、签第三方独占大作、铺全球直营店',pill('进入'))+
+  tile('luxury',ownerPortrait(36),'老板娘豪门消费 & 游艇彩蛋','给美少妇买超跑、游艇、私人海岛（已购 '+luxuryCount()+'/3）',pill('进入'))+
+  h3('🏢 收购竞争对手（变子公司每周上贡）','收购后对方不再抢榜/撞档期')+
+  RIVAL_DEALS.map((d,idx)=>{
+   const owned=G.news?.owned?.includes(d.name);
+   return tile('buyRival:'+idx,icon('biz',30),d.name,'每周分红 '+cash(d.weeklyDiv)+' · '+d.perk,pill(owned?'已收购':short(d.cost)),owned||G.cash<d.cost)
+  }).join('')+
+  btn('biz','返回事务'))
+}
+
+function empireAction(k,raw){
+ if(k==='empire'){empireUI();return true}
+ if(k==='liveOps'){liveOpsUI();return true}
+ if(k==='consoleWar'){consoleWarUI();return true}
+ if(k==='luxury'){luxuryUI();return true}
+ if(k==='buySkyscraper'){buySkyscraper();return true}
+ if(k==='buyThemePark'){buyThemePark();return true}
+ if(k==='buyRival'){buyRivalStudio(Number(raw));return true}
+ if(k==='buyConsoleWar'){buyConsoleWar(raw);return true}
+ if(k==='buyLuxury'){buyBossLuxury(raw);return true}
+ if(k==='buyAddon'){buyAaaAddon(raw);return true}
+ if(k==='launchLive'){launchLiveOpFromWork(Number(raw));return true}
+ if(k==='liveAct'){
+  const [opId,actName]=String(raw||'').split(':');
+  liveOpAction(Number(opId),actName);return true
+ }
+ if(k==='liveCrisis'){resolveLiveCrisis(Number(raw));return true}
+ if(k==='eliteTrain'){eliteTrainUI(Number(raw));return true}
+ if(k==='doElite'){
+  const [si,ti]=String(raw||'').split(':');
+  doEliteTrain(Number(si),Number(ti));return true
+ }
+ return false
+}
+
+const $=id=>document.getElementById(id),fmt=n=>Math.floor(n).toLocaleString('en-US'),cash=n=>'¥'+fmt(n),short=n=>Math.abs(n)>=100000000?(n/100000000).toFixed(2)+'亿':Math.abs(n)>=1000000?(n/10000).toFixed(1)+'万':fmt(n);
 const esc=s=>String(s??'').replace(/[&<>"']/g,l=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[l]));
 const genres=['经营','冒险','解谜','动作','音游','策略','角色扮演','卡牌','竞速','养成','塔防','体育'],topics=['猫咪','太空','海岛','侦探','料理','机甲','魔法','森林','武侠','校园','赛车','三国','恐龙','赛博都市','牧场','航海','怪谈','足球'];
 const matches=[
@@ -3327,7 +3909,7 @@ const matches=[
  [0,4,6,9,13],[5,7,1,11,15],[6,8,11,13,16],[0,6,8,11,12],
  [1,5,10,13],[0,7,9,12,14],[5,7,11,12,16],[2,9,10,17]
 ],systems=['电脑','掌机','主机'],kinds=['创意','程序','美术','音效'];
-const labels=['小品','标准','旗舰'],duration=[8,12,16],budgets=[6000,19000,49000];
+const labels=['小品','标准','旗舰','3A巨制'],duration=[8,12,16,22],budgets=[6000,19000,49000,12000000];
 // Stable IDs keep existing saves linked to the same positions in the roster.
 // Name, role, four skills, optional gender.
 const roster=[
@@ -3346,15 +3928,16 @@ const roster=[
  ['阿橘','慕名粉丝',6,4,5,4],['小饼','慕名粉丝',4,7,4,5,'女'],['呆毛','慕名粉丝',5,4,7,4],['汽水糖','慕名粉丝',4,4,5,7,'女'],
  // Special legendary/unique recruits unlocked via milestone conditions or chain news.
  ['乔不斯','世界级开发者',36,34,34,30],['大猩猩','神秘程序员',26,30,22,22],['宫本叔','像素创意大师',38,28,34,30],
- ['法老王','千年传奇法老',42,34,40,38]
+ ['法老王','千年传奇法老',42,34,40,38],
+ ['卡神','3D图形教父',36,48,42,30],['小岛监督','电影叙事鬼才',48,34,44,42],['马斯克','火星跨界狂人',44,46,36,36]
 ];
 const FAN_IDS=[31,32,33,34];
-const SPECIAL_IDS=[35,36,37,38];
+const SPECIAL_IDS=[35,36,37,38,39,40,41];
 const isFanId=id=>id>=31&&id<=34;
-const isSpecialId=id=>id>=35&&id<=38;
+const isSpecialId=id=>id>=35&&id<=41;
 const availableFans=()=>FAN_IDS.filter(id=>!worker(id)&&(!G.news.archive[id]||G.news.archive[id].back<=G.week));
 // New hires use existing pay grades, independent of the order in the roster.
-const payGrade=id=>id===35?22:id===36?6:id===37?18:id===38?10:([6,5,7,6,4,6,7,8,10,7,5,7,6,5,6,5,6,7][id-13]??id);
+const payGrade=id=>id===41?35:id===40?30:id===39?26:id===35?22:id===36?6:id===37?18:id===38?10:([6,5,7,6,4,6,7,8,10,7,5,7,6,5,6,5,6,7][id-13]??id);
 const tech=[
  ['小型音棚',7,6500,'全队音效 +18，开始制作音游。'],
  ['掌机开发包',10,12500,'掌机与混合掌机授权费 6 折、适配费减半，掌机作品品质 +3。'],
@@ -3365,8 +3948,8 @@ const tech=[
 ];
 // [name, diff(1..5), reward, idea, desc, [plan, code, art, sound], limitDays, penalty]
 const jobs=[
- ['像素招牌',1,1500,2,'给小吃街画一块会闪灯的像素招牌。',[7,0,14,0],18,3000],
- ['节奏小样',2,3000,4,'为海边音乐节写开场小曲与互动企划。',[9,0,0,19],21,5000],
+ ['像素招牌',1,2500,2,'给小吃街画一块会闪灯的像素招牌。',[7,0,14,0],18,3000],
+ ['节奏小样',2,4500,4,'为海边音乐节写开场小曲与互动企划。',[9,0,0,19],21,5000],
  ['港口导览',2,5000,5,'做一套船班查询与导览界面。',[14,14,11,0],25,7500],
  ['活动企划页',3,7000,6,'为动漫展制作主题活动页与背景配乐。',[23,0,16,12],26,10000],
  ['联机小游戏外包',4,11000,9,'帮大厂代工一款多人休闲联机小游戏。',[21,25,16,12],26,18000],
@@ -3381,10 +3964,114 @@ const events=[
 ];
 const key=(()=>{try{return String(location.pathname||'').includes('2.1')?'soda-house-v21':'soda-coast-1'}catch{return 'soda-coast-1'}})();
 function fresh(){return {ratingVersion:1,library:[...starters],news:blankNews(),name:'汽水游戏社',cash:30000,initialCash:30000,fans:120,ideas:12,week:0,day:0,minute:480,flowCount:0,staff:[0,1,2,3].map(id=>({id,lv:1,energy:100})),tech:[],studio:1,deskStyle:'long',gross:0,moves:[],works:[],mission:0,speed:1,pause:false,sound:true,bgmVol:35,sfxVol:70,job:null,result:null,contracts:0,spent:0}}
-let G=fresh(),memory=true;
-try{const f=JSON.parse(localStorage.getItem(key));if(f&&Array.isArray(f.staff)&&Array.isArray(f.works))G=f}catch{memory=false}
+let G=fresh(),memory=true,idbReady=false;
+const IDB_NAME='soda-studio-backup-v3',IDB_STORE='saves';
+function openSaveDB(){
+ return new Promise((res,rej)=>{
+  try{
+   if(typeof indexedDB==='undefined')return rej(new Error('no idb'));
+   const req=indexedDB.open(IDB_NAME,1);
+   req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains(IDB_STORE))db.createObjectStore(IDB_STORE)};
+   req.onsuccess=()=>res(req.result);
+   req.onerror=()=>rej(req.error);
+  }catch(e){rej(e)}
+ })
+}
+function idbWrite(raw){
+ openSaveDB().then(db=>{
+  const tx=db.transaction(IDB_STORE,'readwrite');
+  tx.objectStore(IDB_STORE).put(raw,key);
+  tx.oncomplete=()=>{idbReady=true;try{db.close()}catch{}};
+ }).catch(()=>{})
+}
+function idbRead(){
+ return openSaveDB().then(db=>new Promise(res=>{
+  const tx=db.transaction(IDB_STORE,'readonly');
+  const rq=tx.objectStore(IDB_STORE).get(key);
+  rq.onsuccess=()=>{idbReady=true;const v=rq.result;try{db.close()}catch{};res(v||null)};
+  rq.onerror=()=>{try{db.close()}catch{};res(null)};
+ })).catch(()=>null)
+}
+function validSaveObj(f){return !!(f&&typeof f==='object'&&Array.isArray(f.staff)&&f.staff.length>=1&&Array.isArray(f.works))}
+let hadLocalSave=false;
+try{const f=JSON.parse(localStorage.getItem(key));if(validSaveObj(f)){G=f;hadLocalSave=true}}catch{memory=false}
 G.news={...blankNews(),...G.news};
-function save(){if(G.job&&!G.encounter?.workTime)delete G.encounter;clearIdleFlow();try{localStorage.setItem(key,JSON.stringify(G));memory=true}catch{memory=false}}
+function save(){
+ if(G.job&&!G.encounter?.workTime)delete G.encounter;
+ clearIdleFlow();
+ let raw='';
+ try{raw=JSON.stringify(G)}catch{return}
+ try{localStorage.setItem(key,raw);memory=true}catch{memory=false}
+ idbWrite(raw);
+}
+function saveChecksum(s){
+ let h=2166136261>>>0;
+ for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)>>>0}
+ return h.toString(36).padStart(7,'0')
+}
+function encodeBase64Utf8(str){
+ const bytes=new TextEncoder().encode(str);
+ let bin='';
+ for(let i=0;i<bytes.length;i+=0x4000)bin+=String.fromCharCode(...bytes.subarray(i,i+0x4000));
+ return btoa(bin)
+}
+function decodeBase64Utf8(b64){
+ const bin=atob(b64);
+ const bytes=new Uint8Array(bin.length);
+ for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+ return new TextDecoder().decode(bytes)
+}
+function exportSaveCode(){
+ save();
+ const raw=JSON.stringify(G);
+ const b64=encodeBase64Utf8(raw);
+ return 'QS3:'+saveChecksum(b64)+':'+b64
+}
+function parseSaveCode(input){
+ const clean=String(input||'').trim();
+ if(!clean)throw new Error('请先粘贴存档码');
+ let jsonText='';
+ if(clean.startsWith('QS3:')){
+  const parts=clean.replace(/\s+/g,'').split(':');
+  if(parts.length!==3)throw new Error('存档码格式不完整，请确认已全选复制');
+  const [,chk,b64]=parts;
+  if(saveChecksum(b64)!==chk)throw new Error('存档码校验失败，可能漏复制了前后字符');
+  jsonText=decodeBase64Utf8(b64);
+ }else if(clean.startsWith('{')){
+  jsonText=clean;
+ }else{
+  throw new Error('无法识别的存档码（应以 QS3: 开头）');
+ }
+ const obj=JSON.parse(jsonText);
+ if(!validSaveObj(obj))throw new Error('存档内容损坏或缺少团队/作品数据');
+ return obj
+}
+function applyLoadedSave(obj){
+ G={...fresh(),...obj};
+ G.news={...blankNews(),...G.news};
+ if(typeof migrateRatings==='function')migrateRatings();
+ if(typeof restoreIncome==='function')restoreIncome();
+ if(typeof initPlatforms==='function')initPlatforms();
+ if(typeof initTrade==='function')initTrade();
+ if(typeof initAudience==='function')initAudience();
+ if(typeof worldKey!=='undefined')worldKey='';
+ if(typeof recalc==='function')recalc();
+ save();
+ if(typeof hud==='function')hud();
+}
+if(!hadLocalSave){
+ idbRead().then(raw=>{
+  if(!raw)return;
+  try{
+   const f=JSON.parse(raw);
+   const freshNow=G.week===0&&G.day===0&&G.works.length===0&&G.cash===30000;
+   if(freshNow&&validSaveObj(f)&&(f.week>0||f.works.length>0||f.cash!==30000)){
+    applyLoadedSave(f);
+    if(typeof toast==='function')toast('已从本地双备份自动恢复存档！');
+   }
+  }catch{}
+ })
+}
 const has=t=>G.tech.includes(t);
 function addFans(amount,release=false,title=isDev()?G.job:null){
  const gain=Math.max(-G.fans,amount);
@@ -3427,9 +4114,10 @@ const missions=[
  ['发行 5 款并获得 9 分','金汽水大奖',()=>G.works.length>=5&&maxRate()>=9,100000,30]
 ];
 const venues=[null,
- {name:'临街小屋',seats:4,weeks:0,goal:0,detail:'四人工作区 · 独立老板席与茶水角'},
+ {name:'创业车库',seats:4,weeks:0,goal:0,detail:'狭小铁皮车库 · 卷帘门、水泥地、纸箱堆与老风扇'},
  {name:'写字楼',seats:6,weeks:24,goal:100000,detail:'海湾高层 · 咖啡吧、服务器机柜、灵感白板与游戏休息角'},
- {name:'超大别墅区',seats:8,weeks:96,goal:600000,detail:'海滨花园 · 珊瑚鱼缸、汽水吧台、巨幕影院与遮阳泳池'}
+ {name:'超大别墅区',seats:8,weeks:96,goal:600000,detail:'海滨花园 · 珊瑚鱼缸、汽水吧台、巨幕影院与遮阳泳池'},
+ {name:'汽水游戏大厦',seats:12,weeks:120,goal:2000000,buyCost:50000000,detail:'海湾云端摩天总部 · 12人豪华工位、落地海景幕墙、霓虹顶灯与停机坪'}
 ];
 // Keep the occupied fifth desk only while an older save still needs it.
 const deskCount=()=>venues[G.studio].seats;
@@ -3494,15 +4182,15 @@ function planSequel(workIdx){
  return true
 }
 function preorderRule(j){
- const st=Math.min(3,Math.max(1,G.studio||1));
- const sz=Math.min(2,Math.max(0,j?.size||0));
+ const st=Math.min(4,Math.max(1,G.studio||1));
+ const sz=Math.min(3,Math.max(0,j?.size||0));
  const focusK=fieldFocus[j?.genre||0]??0;
- const sizeMul=[1,1.35,1.75][sz];
- const minFocus=ri([0,330,440,580][st]*sizeMul);
- const minPlan=ri([0,230,310,410][st]*[1,1.3,1.65][sz]);
- const minRating=[0,5.8,6.5,7.2][st];
- const minFocusScore=[0,6.2,6.8,7.5][st];
- const minPlanScore=[0,5.5,6.0,6.6][st];
+ const sizeMul=[1,1.35,1.75,2.35][sz];
+ const minFocus=ri([0,330,440,580,720][st]*sizeMul);
+ const minPlan=ri([0,230,310,410,520][st]*[1,1.3,1.65,2.15][sz]);
+ const minRating=[0,5.8,6.5,7.2,7.6][st];
+ const minFocusScore=[0,6.2,6.8,7.5,7.9][st];
+ const minPlanScore=[0,5.5,6.0,6.6,7.0][st];
  const hypeWords=['策划封神，玩法口碑炸裂','程序硬核，手感丝滑出圈','美术惊艳，画风直接封神','音乐洗脑，主题曲全网刷屏'][focusK];
  return {focusK,focusName:productNames[focusK],minFocus,minPlan,minRating,minFocusScore,minPlanScore,hypeWords}
 }
@@ -3577,7 +4265,7 @@ function collectSpark(){
  save();tone('up');toast('灵感迸发！作品品质 +1　★ '+j.sparks+'/4')
 }
 function weeklyJobs(){
- const size=[0,3,5,6][G.studio],old=G.orderBoard;
+ const size=[0,3,5,6,6][G.studio]||6,old=G.orderBoard;
  if(old?.week===G.week&&old.size===size&&Array.isArray(old.ids)&&old.ids.length===3&&new Set(old.ids).size===3&&old.ids.every(id=>Number.isInteger(id)&&id>=0&&id<size))return old.ids;
  const pool=Array.from({length:size},(_,i)=>i);
  for(let end=size-1;end>0;end--){
@@ -3656,15 +4344,25 @@ function test(){
  j.stage='testing';G.cash-=amount;j.cost+=amount;G.pause=false;closeUI();
  toast('🐛 开始逐只清理 '+j.bugs+' 只程序虫（预计约 '+testEstDays(j)+' 天，修完即停）')
 }
-const campaigns=[['自然发售',0,0],['社区预热',4500,.23],['全网投放',17000,.53]];
+const campaigns=[
+ ['自然发售',0,0],
+ ['社区预热',4500,.23],
+ ['全网投放',17000,.53],
+ ['时代广场巨幕',5000000,1.05],
+ ['E3 全球顶级展台',15000000,1.65],
+ ['国际巨星真人广告',30000000,2.20]
+];
 function publish(){
  let j=G.job;if(j?.stage!=='qa')return;
  let [,ad,boost]=campaigns[marketing];if(G.cash<ad)return toast('宣传预算不足');
- j.cost+=ad;G.cash-=ad;
+ j.cost+=ad;G.cash-=ad;G.spent=(G.spent||0)+ad;
  const review=judgeGame(j),rating=review.rating,risk=rivalImpact(j),aud=marketFit(j),rig=deviceFor(j),ht=platformHeat(rig);
  const preBoost=j.preorder?1.28:1;
- let first=ri((210+Math.pow(rating/7,3)*1120+Math.pow(G.fans,.78)*.45)*[1,1.55,2.3][j.size]*(j.rigRate??[1,1.23,1.49][j.sys])*Math.max(.15,1+j.gain+j.hype*.13+boost)*(has(5)?1.15:1)*(j.repeat?.82:1)*review.multiplier*(1-(risk?.loss||0)/100)*(1+aud.lift/100)*preBoost);
- let price=ri([16,24,32][j.size]*(1-(j.discount||0)/100)),share=G.news.equity;
+ const empMult=typeof empireSalesMult==='function'?empireSalesMult():1;
+ // AAA blockbuster backlash: shipping a buggy or sub-7.6 AAA game triggers massive refunds!
+ const aaaRisk=j.size===3&&(rating<7.6||j.bugs>=3)?.45:1;
+ let first=ri((210+Math.pow(rating/7,3)*1120+Math.pow(G.fans,.78)*.45)*[1,1.55,2.3,3.8][j.size]*(j.rigRate??[1,1.23,1.49][j.sys])*Math.max(.15,1+j.gain+j.hype*.13+boost)*(has(5)?1.15:1)*(j.repeat?.82:1)*review.multiplier*(1-(risk?.loss||0)/100)*(1+aud.lift/100)*preBoost*empMult*aaaRisk);
+ let price=ri([16,24,32,68][j.size]*(1-(j.discount||0)/100)),share=G.news.equity;
  const incomeLimit=G.works.length<3?100000:0;
  if(incomeLimit)first=limitedLaunch(j,first,price,share,incomeLimit);
  let income=netPrice({share,price},first),fans=Math.floor(first*(.051+rating/120)*(has(5)?1.15:1)*(1+((j.profession?.[3]||0)+(j.scoreFans||0))/100)*Math.max(.7,1+(ht.fanBoost||0)));
@@ -3822,11 +4520,13 @@ function onDuty(m,i){return inOffice(m,i)&&!m.stroll}
 const lounges=[null,
  [[-10,69],[20,69],[-30,119],[0,119],[60,98]],
  [[-17,81],[13,81],[-74,116],[-44,116],[0,141],[30,141],[83,103]],
- [[-18,81],[18,81],[-86,130],[-50,130],[50,130],[86,130],[-52,85],[-16,120],[10,192],[48,192]]];
+ [[-18,81],[18,81],[-86,130],[-50,130],[50,130],[86,130],[-52,85],[-16,120],[10,192],[48,192]],
+ [[-18,81],[18,81],[-86,130],[-50,130],[50,130],[86,130],[-52,85],[-16,120],[10,192],[48,192],[118,120],[-104,112]]];
 const longLounges=[null,
  [[-24,86],[18,86],[-12,122],[28,122],[66,94]],
  [[-14,82],[22,82],[-66,124],[76,84],[-14,132],[24,132],[84,110]],
- [[-20,104],[22,104],[-90,112],[96,112],[-34,152],[38,152],[-48,176],[48,176],[104,146],[104,88]]];
+ [[-20,104],[22,104],[-90,112],[96,112],[-34,152],[38,152],[-48,176],[48,176],[104,146],[104,88]],
+ [[-20,104],[22,104],[-90,112],[96,112],[-34,152],[38,152],[-48,176],[48,176],[104,146],[104,88],[-110,146],[122,118]]];
 // Start once per idle window. Keep the cast by ID across hiring and seating changes.
 const idlePairs=[
  {ids:[2,0],start:780},
@@ -4239,10 +4939,10 @@ function checkBlackout(j){
 }
 function legendOffer(id){
  const avg=[0,1,2,3].map(k=>G.staff.reduce((s,m)=>s+skillOf(m,k),0)/Math.max(1,G.staff.length));
- const mult=id===38?1.42:id===35?1.35:id===36?1.20:1.32;
+ const mult=id===41?1.52:id===40?1.48:id===39?1.45:id===38?1.42:id===35?1.35:id===36?1.20:1.32;
  const floorBase=roster[id].slice(2,6);
  const baseSkills=[0,1,2,3].map(k=>Math.max(floorBase[k],ri(avg[k]*mult+(floorBase[k]-24)*.25)));
- const fee=id===38?75000:id===35?62000:id===36?12000:48000;
+ const fee=id===41?5000000:id===40?2600000:id===39?1800000:id===38?75000:id===35?62000:id===36?12000:48000;
  return {id,lv:1,baseSkills,fee,legend:true}
 }
 function checkLegendEvents(){
@@ -4287,6 +4987,28 @@ function checkLegendEvents(){
    return
   }
  }
+ // 5. V3.0 Legends: Carmack (39), Kojima (40), Musk (41)
+ if(!G.carmackVisited&&!worker(39)&&(G.cash>=2000000||G.studio>=3||(G.hardware?.models?.length||0)>0)){
+  if(Math.random()<.42){
+   G.carmackVisited=true;
+   G.pendingLegend={kind:'recruit',id:39,week:G.week};
+   return
+  }
+ }
+ if(!G.kojimaVisited&&!worker(40)&&(maxRate()>=9||G.works.some(w=>w.size>=3))){
+  if(Math.random()<.42){
+   G.kojimaVisited=true;
+   G.pendingLegend={kind:'recruit',id:40,week:G.week};
+   return
+  }
+ }
+ if(!G.muskVisited&&!worker(41)&&(G.cash>=10000000||(G.news?.owned?.length||0)>=1||G.studio>=4)){
+  if(Math.random()<.40){
+   G.muskVisited=true;
+   G.pendingLegend={kind:'recruit',id:41,week:G.week};
+   return
+  }
+ }
 }
 function checkPayroll(){
  const mIdx=monthIndex(),dom=dayOfMonth(),due=monthlySalary();
@@ -4320,7 +5042,7 @@ function checkPayroll(){
  }
 }
 function calendarWeek(){
- G.week++;audience();checkMove();weeklyJobs();hardwareWeek();checkMachines();festival();checkSequelDecay();checkLegendEvents();checkFanVisitor();checkLuckEvent();if(G.week%3===0)G.ideas++
+ G.week++;audience();checkMove();weeklyJobs();hardwareWeek();checkMachines();festival();checkSequelDecay();checkLegendEvents();checkFanVisitor();checkLuckEvent();if(typeof empireWeeklyTick==='function')empireWeeklyTick();if(G.week%3===0)G.ideas++
 }
 function advanceClock(){
  G.minute+=5;
@@ -4329,7 +5051,7 @@ function advanceClock(){
   if(G.day===7){G.day=0;calendarWeek()}
   checkContractDeadline();
   checkPayroll();
-  dailySales();hud()
+  dailySales();if(typeof liveOpsDailyTick==='function')liveOpsDailyTick();hud()
  }
  let work=0;
  const j=G.job;
@@ -4389,6 +5111,7 @@ function runClock(){
  if(G.pendingLegend&&!blocked()&&!document.hidden&&typeof legendEventUI==='function'){stopFeverBgm();legendEventUI();return}
  if(G.pendingLuck&&!blocked()&&!document.hidden&&typeof luckEventUI==='function'){stopFeverBgm();luckEventUI();return}
  if(G.pendingFan&&!blocked()&&!document.hidden&&typeof fanVisitorUI==='function'){stopFeverBgm();fanVisitorUI();return}
+ if(G.empire?.liveEvent&&!blocked()&&!document.hidden&&typeof liveCrisisUI==='function'){stopFeverBgm();liveCrisisUI();return}
  if(blocked()||G.pause||document.hidden){stopFeverBgm();tick=0;return}
  // Let the final +1 land and remain visible before the project bar disappears.
  if(orderFilled(G.job)){
@@ -5038,7 +5761,7 @@ function balloon(x,y){
 }
 // The coastal street, the business district and the gardens share the same bay.
 function estateLandscape(w,h,sea,town,tree,r){
- const garden=G.studio===3,base=sea+(garden?71:59);
+ const garden=G.studio>=3,base=sea+(garden?71:59);
  rect(0,base-6,w,11,'#ffefbd');rect(0,base+3,w,h,garden?'#8ed58e':'#96ce91');
  for(let i=0;i<w*h/120;i++){
   let x=ri(r()*w),y=ri(base+3+r()*(h-base));rect(x,y,2+r()*4,1,r()>.43?'#bde38c':'#70bb86')
@@ -5104,58 +5827,94 @@ function bigPool(){
 }
 function streetHouse(){
  const layer=surface(680,470);use(layer);c.translate(340,115);
- // Timber frame, tiled roof and a single street-level room.
- round(-155,-31,310,190,'#35414e',5);
- rect(-151,-29,302,177,'#975849');
- rect(-146,-27,292,162,'#ffde9d');
- for(let i=0;i<12;i++){
-  const y=18+10*i;
-  rect(-146,y,292,10,'#be794b');
-  rect(-146,y,292,9,['#edb977','#f8c987','#f5c180'][i%3]);
-  rect(-146,y,292,1,'#ffdc9c');
-  for(let x=-142+(i*23)%50;x<145;x+=52){
-   rect(x,y,1,10,'#c78251');if(x<117)rect(x+5,y+5,15,1,'#e6aa6c')
+ // Cramped startup garage: corrugated tin roof, cinder-block & brick walls, cracked concrete floor, cardboard boxes & fan.
+ round(-150,-31,300,187,'#26303d',4);
+ rect(-146,-29,292,174,'#535c69');
+ // Stained concrete & raw brick back wall
+ rect(-142,-27,284,48,'#858d97');
+ for(let r=0;r<5;r++){
+  const y=-26+r*9;
+  for(let x=-140+(r%2)*11;x<136;x+=22){
+   rect(x,y,20,8,(x+r)%3===0?'#7c8590':'#8f97a1');
+   rect(x,y+8,20,1,'#626a75')
   }
  }
- box(-83,38,166,85,'#316c70','#394859',2);box(-79,42,158,77,'#54ad9e','#f7e39c',2);
- for(let x=-73;x<=73;x+=12)for(let y of [47,112])rect(x,y,5,2,'#96d8ad');
- for(let x=-146;x<146;x+=16)rect(x,-32,1,49,'#eab676');
- box(-148,9,296,10,'#a55a44');rect(-146,10,292,2,'#f9bd7d');
- for(const x of [-133,13,87]){
-  box(x,-29,48,36,'#894939',INK,2);box(x+3,-26,42,30,'#86d5ec');
-  rect(x+4,-12,40,15,'#bcf0ef');
-  rect(x+9,-20,15,2,WHITE);rect(x+12,-22,6,2,WHITE);
-  for(let i=0;i<5;i++)rect(x+4+i*8,-4-i%3*2,8,7+i%3*2,['#60b886','#8ad181'][i%2]);
-  rect(x+22,-26,3,30,WHITE);rect(x+3,-15,42,2,WHITE);
-  box(x-3,5,54,5,'#bc784c');
-  for(let j=0;j<6;j++)round(x+j*8,-30,8,9,j%2?'#fff8ce':'#ed6852',2)
+ // Damp wall patches & exposed metal conduit pipe
+ rect(-134,-20,26,18,'#6c7682');rect(96,-14,24,14,'#6e7782');
+ rect(-140,-24,280,2,'#444e5c');rect(-138,-22,3,38,'#444e5c');rect(134,-22,3,38,'#444e5c');
+ // Small barred high garage vent window on right side
+ box(86,-24,44,24,'#495360',INK,2);box(89,-21,38,18,'#7eaec2');
+ rect(90,-11,36,7,'#a9ccd8');
+ for(let bx=96;bx<=120;bx+=8)rect(bx,-21,2,18,'#3a4350');
+ rect(89,-13,38,2,'#3a4350');
+ // Cracked bare concrete floor (cold gray, worn & gritty)
+ rect(-142,18,284,119,'#9ca3aa');
+ for(let i=0;i<11;i++){
+  const y=18+i*11;
+  rect(-142,y,284,10,i%2?'#99a1a8':'#a2aab1');
+  rect(-142,y+10,284,1,'#878f97');
  }
- for(let x of [-151,-77,-17,73,145])box(x,-38,6,58,'#925046');
+ // Concrete cracks, oil stain & small faded worn mat under desks
+ path([-116,32,-104,40,-108,52,-98,60],'#6e7680',1);
+ path([68,26,76,34,72,44,82,50],'#6e7680',1);
+ path([16,120,28,125,40,122,48,131],'#6c747e',1);
+ oval(-120,118,14,6,'#747b8466');
+ box(-80,40,160,82,'#526570','#39434f',2);box(-76,44,152,74,'#6d8591','#8ea4ae',1);
+ for(let x=-70;x<=70;x+=14)rect(x,47,6,1,'#8fa7b2');
+ // Exposed wall notes / duct-taped whiteboards
+ box(22,-22,42,26,'#c6c2b4',INK,2);rect(24,-20,38,22,'#e8e5d8');
+ rect(27,-16,10,7,'#ffe47a');rect(40,-15,11,6,'#ffad8f');rect(28,-6,26,2,'#586778');rect(28,-2,18,2,'#586778');
+ // Left poster & utility breaker box
+ box(-132,-20,24,26,'#596472',INK,2);rect(-129,-17,18,20,'#768291');
+ rect(-126,-13,12,4,'#d9604c');rect(-126,-6,5,5,'#394452');rect(-119,-6,5,5,'#4fd18b');
+ // Wall beam separating back wall & concrete floor
+ box(-144,10,288,9,'#586270');rect(-142,11,284,2,'#7c8795');
+ // Structural dark steel columns
+ for(let x of [-146,-78,-18,74,140])box(x,-36,6,56,'#4b5461');
+ // Corrugated rusty tin roof sheets
  for(let i=0;i<3;i++){
-  const y=-65+i*10;
-  box(-154-i*4,y,308+i*8,12,'#ae443d',INK,2);
-  for(let x=-153-i*4;x<151+i*4;x+=14){
-   round(x,y,13,10,i%2?'#df5847':'#ec7050',2);rect(x+1,y+1,10,2,'#ffae72')
+  const y=-63+i*10;
+  box(-150-i*3,y,300+i*6,12,'#465363',INK,2);
+  for(let x=-149-i*3;x<147+i*3;x+=12){
+   const rusty=(x+i*7)%36===0;
+   round(x,y,11,10,rusty?'#9b6750':i%2?'#5b6b7d':'#697b8f',1);
+   rect(x+1,y+1,8,2,rusty?'#bd8669':'#8b9eb2')
   }
  }
- const sign=G?.name&&G.name!=='汽水游戏社'?G.name:'汽水工坊';
+ // Crooked makeshift wooden garage signboard hung by wires
+ const sign=G?.name&&G.name!=='汽水游戏社'?G.name:'汽水车库';
  const fs=sign.length>5?9.5:sign.length>4?10:11;
  c.font='bold '+fs+'px "Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif';
  const sw0=Math.min(116,Math.max(72,ri(c.measureText(sign).width)+22));
- box(-ri(sw0/2),-60,sw0,21,'#274f5a',INK,2);rect(-ri(sw0/2)+2,-58,sw0-4,1,'#5fada7');
- c.fillStyle='#ffedac';c.textAlign='center';c.textBaseline='middle';c.fillText(sign,0,-49);
- for(let x of [-150,144]){
-  box(x,16,7,122,'#a9583f');rect(x+2,16,2,120,'#ffe6a9')
+ rect(-ri(sw0/2)+10,-66,2,8,'#3a424d');rect(ri(sw0/2)-12,-66,2,8,'#3a424d');
+ box(-ri(sw0/2),-59,sw0,20,'#5d4b3a',INK,2);rect(-ri(sw0/2)+2,-57,sw0-4,1,'#967b60');
+ c.fillStyle='#ffe89c';c.textAlign='center';c.textBaseline='middle';c.fillText(sign,0,-49);
+ // Thick rough side walls & bottom garage threshold with yellow/black hazard stripes
+ for(let x of [-146,140]){
+  box(x,16,6,121,'#535c69');rect(x+2,16,2,119,'#7e8794')
  }
- box(-154,137,308,10,'#9a5242');rect(-152,138,304,3,'#ffcb8c');
- for(let x of [-134,-91,51,109]){
-  box(x,135,30,10,'#cd714b');for(let j=0;j<6;j++){
-   oval(x+3+j*5,133-j%2*2,4,4,'#337856');rect(x+1+j*5,130-j%2*3,4,4,j%2?'#fff1a1':'#ff8593')
-  }
+ box(-150,136,300,10,'#4e5763');rect(-148,137,296,3,'#88919c');
+ for(let x=-144;x<136;x+=18){
+  if(x>-34&&x<22)continue;
+  rect(x,140,8,4,'#d6b24d');rect(x+8,140,6,4,'#2d343e')
  }
- for(let i=0;i<3;i++)box(-22-i*2,138+i*6,44+i*4,7,'#eed19e');
- plant(128,119,1);plant(-130,118,1);plant(125,48,.86);
- oval(-2,-10,12,12,INK);oval(-2,-10,10,10,'#fff3cb');
+ // Concrete driveway apron ramp
+ for(let i=0;i<3;i++)box(-26-i*3,138+i*5,52+i*6,6,['#b5bcc2','#9fa7ae','#8e969e'][i]);
+ // Gritty startup clutter: stacked cardboard & instant-noodle boxes (bottom-left), old tire & red toolbox (bottom-right), old fan & tiny cactus
+ const cardboard=(x,y,w,h,label)=>{
+  box(x,y,w,h,'#b88854',INK,2);rect(x+2,y+2,w-4,4,'#d4a56e');rect(x+ri(w/2)-2,y+2,4,h-4,'#8f653b');
+  if(label)rect(x+4,y+8,Math.max(6,w-10),4,'#e34b3b')
+ };
+ cardboard(-138,108,22,19,true);cardboard(-132,93,16,16,false);cardboard(-118,116,18,14,false);
+ // Old spare tire + dusty red toolbox on bottom-right
+ oval(126,124,12,7,'#303742');oval(126,121,12,7,'#475161');oval(126,121,6,3,'#8e97a1');
+ box(106,120,18,12,'#c7483e',INK,2);rect(108,122,14,3,'#ef7b6c');rect(112,117,6,3,'#3c4452');
+ // Standing desk fan in upper-right corner
+ oval(126,56,7,3,'#4a5360');rect(125,41,2,15,'#5e6978');oval(126,38,9,9,INK);oval(126,38,7,7,'#b5c8d4');rect(122,37,8,2,'#536778');rect(125,34,2,8,'#536778');
+ // One tiny resilient cactus by the door
+ box(118,100,10,8,'#a35f42',INK,1);round(120,91,6,10,'#4e9e62',2);rect(118,94,3,4,'#4e9e62');
+ // Cheap plastic wall clock (still ticks smoothly via wallTime!)
+ oval(-2,-10,12,12,INK);oval(-2,-10,10,10,'#eae8de');
  for(const [dx,dy] of [[0,-8],[8,0],[0,8],[-8,0]])rect(-2+dx,-10+dy,1,1,INK);
  return layer
 }
@@ -5163,14 +5922,20 @@ function streetHouse(){
 function propertyRoom(tier){
  if(tier===1)return streetHouse();
  if(tier===2)return office(2);
- const estate=tier===3,L=estate?250:158,cache=surface(680,470);use(cache);c.translate(340,115);
+ const estate=tier>=3,towerHQ=tier===4,L=estate?250:158,cache=surface(680,470);use(cache);c.translate(340,115);
  oval(0,ri(L*.44)+17,L+4,ri(L*.44)+9,'#31536855');
  if(estate){
-  iso(0,28,320,320,13,['#78c36a','#588463','#39735a']);
-  for(let dir of [-1,1]){pavilion(dir*219,49,dir);palm(dir*282,153)}
-  bigPool();
-  for(let i=0;i<6;i++){let x=-147+i*21,y=201+ri(i*9);iso(x,y,17,36,6,METAL);iso(x,y-6,17,36,2,i%2?GOLD:BLUE)}
-
+  iso(0,28,320,320,13,towerHQ?['#384f73','#2a3b59','#1c2942']:['#78c36a','#588463','#39735a']);
+  if(towerHQ){
+   // Skyscraper rooftop helipad + glowing cyan-gold glass terrace
+   oval(-160,185,32,16,'#26344d');oval(-160,184,26,12,'#495e82');
+   rect(-168,179,4,10,'#ffd866');rect(-156,179,4,10,'#ffd866');rect(-168,183,16,3,'#ffd866');
+   bigPool();
+  }else{
+   for(let dir of [-1,1]){pavilion(dir*219,49,dir);palm(dir*282,153)}
+   bigPool();
+   for(let i=0;i<6;i++){let x=-147+i*21,y=201+ri(i*9);iso(x,y,17,36,6,METAL);iso(x,y-6,17,36,2,i%2?GOLD:BLUE)}
+  }
  }else{
   iso(0,22,185,185,9,['#88c562','#a9734e','#73525a']);
   for(let dir of [-1,1]){plant(dir*156,108,1.3);plant(dir*134,121,.8)}
@@ -5180,15 +5945,15 @@ function propertyRoom(tier){
  const n=estate?20:15,dx=L/n;
  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
   let x=ri((i-j)*dx),y=ri((i+j)*dx*.44)-1;
-  let tile=estate?['#f3f4df','#d7eddf','#e5f1e8','#d6eee3']:['#ffda93','#ffcd80','#fbc075','#fed68b'];
+  let tile=towerHQ?['#2f4466','#3a5278','#334a6e','#2c4060']:estate?['#f3f4df','#d7eddf','#e5f1e8','#d6eee3']:['#ffda93','#ffcd80','#fbc075','#fed68b'];
   poly([x,y,x+dx,y+dx*.44,x,y+dx*.88,x-dx,y+dx*.44],tile[(i+j*3+floor(i/4))%4]);
-  line(x-dx,y+dx*.44,x,y+dx*.88,estate?'#aacec5':'#d5995e');
+  line(x-dx,y+dx*.44,x,y+dx*.88,towerHQ?'#5b79a6':estate?'#aacec5':'#d5995e');
   if(!estate&&i%3===0)line(x,y,x-dx,y+dx*.44,'#cb8656')
  }
  path([-L,ri(L*.44),0,ri(L*.88),L,ri(L*.44)],INK,2);
  let u=estate?173:103,v=estate?110:76;
- poly([0,v-u*.44,u,v,0,v+u*.44,-u,v],estate?'#35afa7':'#df8260',INK,2);
- for(let a of [u-6,u-11])path([0,v-a*.44,a,v,0,v+a*.44,-a,v,0,v-a*.44],estate?'#c9f4d2':'#ffda8b');
+ poly([0,v-u*.44,u,v,0,v+u*.44,-u,v],towerHQ?'#25486e':estate?'#35afa7':'#df8260',INK,2);
+ for(let a of [u-6,u-11])path([0,v-a*.44,a,v,0,v+a*.44,-a,v,0,v-a*.44],towerHQ?'#ffd866':estate?'#c9f4d2':'#ffda8b');
  for(let d of [-1,1]){
   c.save();c.scale(L/192,1);c.transform(1,d*.44*(L/192-1),0,1,0,0);wall(d);c.restore();
   if(!estate){
@@ -5213,8 +5978,14 @@ function propertyRoom(tier){
  }
  if(estate){
   for(let d of [-1,1])palm(d*218,186);
-  beachUmbrella(-118,214,'#f26257');beachUmbrella(-64,236,'#44b3c9');
-  palm(-104,261);palm(10,286)
+  if(towerHQ){
+   // Glowing golden crown crest on skyscraper headquarters floor
+   poly([0,183,28,196,0,209,-28,196],'#203659','#ffd866',2);
+   star(0,196,9,'#ffe46b','#9c6326');
+  }else{
+   beachUmbrella(-118,214,'#f26257');beachUmbrella(-64,236,'#44b3c9');
+   palm(-104,261);palm(10,286)
+  }
  }
  return cache
 }
@@ -5222,14 +5993,23 @@ const siteArt={};
 function officeIcon(n,size){
  if(!siteArt[n]){
   const old=c,a=surface(34,34);use(a);
-  if(n===2){
+  if(n===4){
+   box(6,3,22,29,'#263d66',INK,2);box(10,1,14,4,'#ffd866',INK,1);
+   for(let y of [7,13,19,25])for(let i=9;i<26;i+=6)box(i,y,4,4,'#8ce9ff');
+   star(17,4,5,'#ffe978',INK)
+  }else if(n===2){
    box(5,6,24,26,'#56b6ce',INK,2);box(9,2,16,5,METAL[0]);
    for(let y of [9,16,23])for(let i=8;i<28;i+=7)box(i,y,5,6,'#c9fafa')
+  }else if(n===1){
+   box(3,12,28,19,'#8e97a3',INK,2);
+   poly([2,13,17,5,32,13],'#5d6e82',INK,2);
+   box(9,16,16,15,'#6f7b8a',INK,1);
+   for(let sy=18;sy<=28;sy+=3)rect(10,sy,14,1,'#b5c1ce');
   }else{
    box(3,14,28,17,WHITE,INK,2);
-   poly([1,15,16,3,32,15],n===3?'#ee7151':'#df935b',INK,2);
+   poly([1,15,16,3,32,15],'#ee7151',INK,2);
    box(13,19,8,12,'#ad6e4f');for(let i of [6,23])box(i,18,5,7,'#64d1e9');
-   if(n===3){star(17,8,7,LIT);rect(2,30,30,3,TEAL)}
+   star(17,8,7,LIT);rect(2,30,30,3,TEAL)
   }
   siteArt[n]=a.toDataURL();c=old
  }
@@ -5249,7 +6029,8 @@ function deskStyle(){
 const layouts=[null,
  {boss:[-114,62],bounds:[169,-68,164],exit:141,desks:[[-33,46,-1],[47,51,1],[-53,95,-1],[15,101,1],[82,84,1]]},
  {boss:[-143,70],bounds:[200,-69,185],exit:167,desks:[[-51,53,-1],[59,59,1],[-86,100,-1],[38,112,1],[-38,117,-1],[105,93,1],[4,54,1]]},
- {boss:[-183,92],bounds:[308,-75,273],exit:220,desks:[[-61,58,-1],[61,58,1],[-124,103,-1],[38,105,1],[-38,105,-1],[124,103,1],[-48,153,-1],[48,153,1],[0,54,1],[0,185,1]]}
+ {boss:[-183,92],bounds:[308,-75,273],exit:220,desks:[[-61,58,-1],[61,58,1],[-124,103,-1],[38,105,1],[-38,105,-1],[124,103,1],[-48,153,-1],[48,153,1],[0,54,1],[0,185,1]]},
+ {boss:[-183,92],bounds:[308,-75,273],exit:220,desks:[[-61,58,-1],[61,58,1],[-124,103,-1],[38,105,1],[-38,105,-1],[124,103,1],[-48,153,-1],[48,153,1],[0,54,1],[0,185,1],[-118,150,-1],[118,150,1]]}
 ];
 const styleLayouts={
  long:[null,
@@ -5260,6 +6041,9 @@ const styleLayouts={
    benches:[[-52,51,60,62],[-52,97,60,108]],
    blocks:[[-54,49,62,72],[-54,95,62,118]]},
   {desks:[[-54,78,1,'front'],[-16,78,1,'front'],[22,78,1,'front'],[60,78,1,'front'],[-54,130,1,'front'],[-16,130,1,'front'],[22,130,1,'front'],[60,130,1,'front'],[106,96,1,'front'],[106,132,1,'front']],
+   benches:[[-72,71,78,82],[-72,123,78,134]],lounge:[4,167],
+   blocks:[[-74,69,80,92],[-74,121,80,144],[-17,158,25,176],[-49,158,-21,177],[25,158,53,177]]},
+  {desks:[[-54,78,1,'front'],[-16,78,1,'front'],[22,78,1,'front'],[60,78,1,'front'],[-54,130,1,'front'],[-16,130,1,'front'],[22,130,1,'front'],[60,130,1,'front'],[106,96,1,'front'],[106,132,1,'front'],[-98,130,1,'front'],[106,62,1,'front']],
    benches:[[-72,71,78,82],[-72,123,78,134]],lounge:[4,167],
    blocks:[[-74,69,80,92],[-74,121,80,144],[-17,158,25,176],[-49,158,-21,177],[25,158,53,177]]}
  ],
@@ -5272,6 +6056,9 @@ const styleLayouts={
    blocks:[[-40,45,50,68],[-40,58,-17,131],[27,58,50,131],[-10,89,32,109]]},
   {desks:[[-46,68,1,'front'],[-14,68,1,'front'],[18,68,1,'front'],[50,68,1,'front'],[-76,102,1,'right'],[80,102,-1,'left'],[-76,134,1,'right'],[80,134,-1,'left'],[2,166,1,'front'],[114,114,1,'front']],
    uDesk:{x1:-68,x2:72,y1:61,y2:73,yb:148,w:18},memo:[2,118],
+   blocks:[[-70,59,74,82],[-70,72,-47,153],[51,72,74,153],[-12,109,30,129]]},
+  {desks:[[-46,68,1,'front'],[-14,68,1,'front'],[18,68,1,'front'],[50,68,1,'front'],[-76,102,1,'right'],[80,102,-1,'left'],[-76,134,1,'right'],[80,134,-1,'left'],[2,166,1,'front'],[114,114,1,'front'],[-108,148,1,'front'],[114,148,1,'front']],
+   uDesk:{x1:-68,x2:72,y1:61,y2:73,yb:148,w:18},memo:[2,118],
    blocks:[[-70,59,74,82],[-70,72,-47,153],[51,72,74,153],[-12,109,30,129]]}
  ],
  island:[null,
@@ -5282,6 +6069,9 @@ const styleLayouts={
    islands:[[-52,54,64,92,73]],
    blocks:[[-54,53,66,102]]},
   {desks:[[-52,80,1,'front'],[-16,80,1,'front'],[20,80,1,'front'],[56,80,1,'front'],[-52,131,1,'back'],[-16,131,1,'back'],[20,131,1,'back'],[56,131,1,'back'],[114,104,1,'front'],[4,168,1,'front']],
+   islands:[[-72,74,76,112,93]],
+   blocks:[[-74,73,78,122]]},
+  {desks:[[-52,80,1,'front'],[-16,80,1,'front'],[20,80,1,'front'],[56,80,1,'front'],[-52,131,1,'back'],[-16,131,1,'back'],[20,131,1,'back'],[56,131,1,'back'],[114,104,1,'front'],[4,168,1,'front'],[-104,136,1,'front'],[114,142,1,'front']],
    islands:[[-72,74,76,112,93]],
    blocks:[[-74,73,78,122]]}
  ]
@@ -5297,13 +6087,13 @@ let seats,ownerPoint,nameHits=[],movingUntil=0,sceneTime=0,sceneStamp=0,wasProje
 function recalc(){
  const w=innerWidth,h=innerHeight,wide=h<=520,small=w<=760&&!wide;
  const layout=currentLayout(G.studio), [widthLimit,low,high]=layout.bounds;
- const half=small&&G.studio===3?257:widthLimit;
+ const half=small&&G.studio>=3?257:widthLimit;
  seats=layout.desks.slice(0,cap());ownerPoint=layout.boss;wasProject=!!G.job;
  let top=wide?61:small?213:86,bot=wide?78:small?115:132;
  if(h<675&&small){top=207;bot=106}
  if(G.job&&!wide)top+=small?(G.job.output?96:62):(G.job.output?104:68);
  let available=h-top-bot;
- document.documentElement.classList.toggle('estate',G.studio===3);
+ document.documentElement.classList.toggle('estate',G.studio>=3);
  localScale=Math.min((w*(small?1:.96))/(half*2),Math.max(available/(high-low),.55));
 
  cx=ri(w*.5);cy=ri(top+available*.5-(high+low)*.5*localScale);
@@ -5438,7 +6228,7 @@ function officeFloor(){
  const furniture=st==='classic'?desks.slice(0,deskCount()).map(([x,y,f])=>[x,y,f,13,21,35]):[];
  furniture.push([bx,by,1,21,20,42]);
  const rectBlocks=(st==='classic'?[]:(layout.blocks||[])).concat(
-  tier===2?[[-36,136,40,155]]:tier===3?[[-154,129,-106,156]]:[]
+  tier===2?[[-36,136,40,155]]:tier>=3?[[-154,129,-106,156]]:[]
  );
  function blockedAt(x,y){
   if(tier===1&&st!=='classic'){
@@ -5447,7 +6237,7 @@ function officeFloor(){
   }else{
    if(y<Math.abs(x)*.44+12||y>exit-Math.abs(x)*.44-3)return true;
    if(tier===1&&(x>87||x<-111||count===4&&x>=65&&y>=87&&y<=104))return true;
-   if(tier===2&&x>124||tier===3&&x>161)return true
+   if(tier===2&&x>124||tier>=3&&x>161)return true
   }
   for(const [x1,y1,x2,y2] of rectBlocks){
    if(x>=x1&&x<=x2&&y>=y1&&y<=y2)return true
@@ -5472,7 +6262,7 @@ function officeFloor(){
   if(!open[n+d]||j>=4&&!(open[n+Math.sign(d)*stride]&&open[n+d-Math.sign(d)*stride]))continue;
   if(clear(pt(n),pt(n+d)))links[n]|=1<<j
  }
- const door=tier===3?[-56,25]:[-48,21];
+ const door=tier>=3?[-56,25]:[-48,21];
  const gate=idx(door[0],door[1]+14),queue=[gate];reachable[gate]=1;
  for(let h=0;h<queue.length;h++){
   const n=queue[h];for(const d of dirs)if(!reachable[n+d]&&valid(n,d)){reachable[n+d]=1;queue.push(n+d)}
@@ -5592,6 +6382,22 @@ function frontDoor(){
  const minutes=G.minute+(blocked()||G.pause?0:5*tick/stepCost());
  const open=Math.max(0,...[OPEN,CLOSE].map(at=>Math.min(1,(minutes-at+4)/5,(at+Math.max(48,travelTime(G.staff.length-1)+6)-minutes)/6)));
  c.save();c.translate(x,y);if(G.studio!==1)c.transform(1,-.44,0,1,0,0);
+ if(G.studio===1){
+  // Garage metal roll-up shutter door
+  box(-22,-55,44,56,'#4b5563',INK,2);box(-19,-52,38,53,'#2a3340');
+  rect(-17,-50,34,50,'#76a9bd');rect(-17,-15,34,15,'#98a1a8');
+  const lift=ri(36*open);
+  const shutterH=Math.max(10,50-lift);
+  box(-18,-51,36,shutterH,'#96a2b0',INK,1);
+  for(let sy=-48;sy<-51+shutterH-3;sy+=5){
+   rect(-17,sy,34,2,'#b7c2ce');rect(-17,sy+3,34,1,'#636f7d')
+  }
+  box(-18,-51+shutterH-4,36,4,'#596574');
+  rect(-6,-51+shutterH-3,12,2,'#d9dee3');
+  box(-23,-57,46,6,'#5c6776',INK,2);
+  rect(-18,0,36,2,'#6e7782');c.restore();
+  return
+ }
  box(-18,-55,36,56,'#854c3e',INK,2);box(-15,-52,30,53,'#402f40');
  rect(-13,-50,26,50,'#38536a');rect(-13,-13,26,13,'#86b1b3');
  for(const d of [-1,1]){
@@ -5697,7 +6503,7 @@ function wallTime(){
   rect(x-1,y-1,3,3,OR);
   return
  }
- const r=[0,158/192,1,250/192][G.studio],x=ri(-23*r),y=ri(10*r)-40;
+ const r=[0,158/192,1,250/192,250/192][G.studio]||1,x=ri(-23*r),y=ri(10*r)-40;
  for(const [period,length,thickness,col] of [[720,5,2,INK],[60,7,1,INK],[2,7.5,1,'#e2573f']]){
   const a=mins*Math.PI*2/period;
   line(x,y,x+Math.sin(a)*length*r,y-Math.cos(a)*length,col,thickness)
@@ -5738,7 +6544,7 @@ function actors(t){
   layers.push([45,()=>serverRack(88,42,t)]);
   layers.push([56,()=>coffeeBar(110,55,t)]);
   layers.push([150,()=>officeLounge(2,145)])
- }else if(G.studio===3){
+ }else if(G.studio>=3){
   layers.push([66,()=>aquarium(126,63,t)]);
   layers.push([130,()=>villaBar(164,124,t)]);
   layers.push([151,()=>{floorLamp(-160,139);villaTheater(-132,142,t)}]);
@@ -5749,7 +6555,7 @@ function actors(t){
  hotspots=[];let folks=[],walking=[];
  const ownerTag=document.querySelector('.ownerTag');
  const traveling=G.minute>=OPEN&&!bossOnSite()&&G.minute<CLOSE+42;
- ownerTag.style.display=G.minute>=OPEN&&G.minute<CLOSE+42?'':'none';
+ if(ownerTag)ownerTag.style.display=G.minute>=OPEN&&G.minute<CLOSE+42?'':'none';
  if(traveling||G.visitWalk){
    let dt=G.pause||blocked()?0:Math.min(4.99,tick/stepCost()*5);
    let p=Math.min(1,Math.max(0,(G.minute<CLOSE?G.minute+dt-OPEN:CLOSE+42-G.minute-dt)/42));
@@ -5758,7 +6564,7 @@ function actors(t){
    const step=walk?alongPath(map.route(map.boss,[walk.target[0]+7,walk.target[1]+6]),q):doorWalk(map.boss,p,G.minute<CLOSE,-1);
    if(!step){ownerTag.style.display='none'}else{
    const [x,y,dir,fade=1]=step;
-   if(traveling)ownerTag.style.display='none';
+   if(traveling&&ownerTag)ownerTag.style.display='none';
    const still=walk&&walk.before===walk.progress;
    const beatNow=walk?pairBeat():-1;
    const spotted=!!(walk&&(G.encounter?.caught||beatNow>=45));
@@ -5772,11 +6578,13 @@ function actors(t){
     }
     c.restore()
    }]);hotspots.push([cx+x*localScale,cy+(y-20)*localScale,'owner',18*localScale]);
-   const tagX=Math.max(4+ownerTag.offsetWidth/2,Math.min(innerWidth-ownerTag.offsetWidth/2-4,cx+x*localScale));
-   ownerTag.style.setProperty('--bossX',ri(tagX)+'px');
-   ownerTag.style.setProperty('--bossY',ri(cy+(y-(walk?78:46))*localScale-5)+'px')
+   if(ownerTag){
+    const tagX=Math.max(4+(ownerTag.offsetWidth||60)/2,Math.min(innerWidth-(ownerTag.offsetWidth||60)/2-4,cx+x*localScale));
+    ownerTag.style.setProperty('--bossX',ri(tagX)+'px');
+    ownerTag.style.setProperty('--bossY',ri(cy+(y-(walk?78:46))*localScale-5)+'px')
    }
- }else if(ownerTag.style.getPropertyValue('--bossX')){
+   }
+ }else if(ownerTag&&ownerTag.style.getPropertyValue('--bossX')){
    ownerTag.style.removeProperty('--bossX');ownerTag.style.removeProperty('--bossY')
  }
  // Render shared tabletops and lounge props for non-classic workstation styles.
@@ -5928,7 +6736,7 @@ function nameplates(folks){
  const shining=sparkMember(),th=fs+(s<.95?8:11);
  c.font='bold '+fs+'px "Microsoft YaHei", "PingFang SC", sans-serif';
  c.textAlign='center';c.textBaseline='middle';
- const boss=document.querySelector('.ownerTag'),bb=boss.getBoundingClientRect();
+ const boss=document.querySelector('.ownerTag'),bb=boss?boss.getBoundingClientRect():{left:0,top:0,width:0,height:0};
  const occupied=[{x:bb.left,y:bb.top,w:bb.width,h:bb.height+3}];
  const strip=document.getElementById('projectstrip');
  if(strip){const sb=strip.getBoundingClientRect();if(sb.width>0&&sb.height>0)occupied.push({x:sb.left-2,y:sb.top-2,w:sb.width+4,h:sb.height+6})}
@@ -6053,7 +6861,8 @@ function pairSpeech(){
  const [sx,sy]=pairSpot(pair,G.studio);
  const [x,y]=pair.owner&&G.encounter?.deskMode&&ownerPoint?[(sx+ownerPoint[0])/2,(sy+ownerPoint[1])/2]:[sx,sy];
  const spotted=!!(pair.owner&&(G.encounter?.caught||beat>=45));
- const words=pair.gorilla?(beat<45?'呜呜吼吼～（偷偷嘿咻中！）':'嘘！快装成大雕像！'):pair.owner?(spotted?'呀被发现了':G.encounter?.deskMode?'嘿休嘿休……（办公桌边）':'嘿休嘿休……'):beat<45?(G.encounter.index?'嘿休嘿休……':'嘿咻、嘿咻……'):'嘘！有人来了！';
+ const yachtEgg=pair.owner&&typeof hasLuxury==='function'&&hasLuxury('yacht')&&!G.encounter?.deskMode;
+ const words=pair.gorilla?(beat<45?'呜呜吼吼～（偷偷嘿咻中！）':'嘘！快装成大雕像！'):pair.owner?(spotted?'呀被发现了':G.encounter?.deskMode?'嘿休嘿休……（办公桌边）':yachtEgg?'🛥️ 游艇甲板嘿休嘿休……':'嘿休嘿休……'):beat<45?(G.encounter.index?'嘿休嘿休……':'嘿咻、嘿咻……'):'嘘！有人来了！';
  c.save();c.font='bold 14px "Microsoft YaHei",sans-serif';c.textAlign='center';c.textBaseline='middle';
  const width=ri(c.measureText(words).width)+24;
  const mid=ri(Math.max(width/2+5,Math.min(innerWidth-width/2-5,cx+x*localScale)));
@@ -6914,9 +7723,35 @@ function beginTalk(id,text,now){
  chatter.recent=[id,...chatter.recent].slice(0,2);
  talkBox.hidden=true
 }
+const ownerLuxuryLines={
+ supercar:[
+  '刚提的敞篷超跑，晚上谁敢坐姐副驾兜风？',
+  '油门踩到底，涛爷你心跳比发动机还快～',
+  '姐穿红裙开超跑，整条海湾街回头率 100%！'
+ ],
+ yacht:[
+  '游艇停码头了，今晚谁陪姐出海吹吹海风～',
+  '甲板上没人看，涛爷要不要跟姐去游艇聊聊？',
+  '海浪晃得人心里发痒，懂的都懂哟～'
+ ],
+ island:[
+  '私人海岛都是咱们的，想在哪嘿咻都没人管～',
+  '整座海岛就咱们俩，今晚关机别接工作电话！',
+  '从破车库干到买海岛，姐眼光果然毒辣！'
+ ]
+};
+function ownerLinePool(){
+ const extra=[];
+ if(typeof hasLuxury==='function'){
+  if(hasLuxury('supercar'))extra.push(...ownerLuxuryLines.supercar);
+  if(hasLuxury('yacht'))extra.push(...ownerLuxuryLines.yacht);
+  if(hasLuxury('island'))extra.push(...ownerLuxuryLines.island);
+ }
+ return extra.length?ownerLines.concat(extra):ownerLines
+}
 function triggerOwnerChat(custom){
  if(chatter?.game!==G)chatter=newBanter();
- const words=typeof custom==='string'?custom:nextJoke(-1,ownerLines);
+ const words=typeof custom==='string'?custom:nextJoke(-1,ownerLinePool());
  const until=sceneTime+Math.max(6500,4200+words.length*180);
  const gap=G.speed>=4?(3200+Math.random()*2200):(4500+Math.random()*3000);
  chatter.ownerCur={text:words,until};
@@ -7300,7 +8135,7 @@ function hardwareUI(){
    btn('designDeck',h.draft?'继续设计':!m?'开始设计':levelSum(m.lv)===16?'推出新配色版':'升级硬件，设计下一代','btn primary')+
    (m?'':tip('选择配件，完成试产，再定价上市。自家平台免适配费，每款游戏都会根据硬件获得品质与销量加成。'))
  }
- panel('自研主机','lab',section+showroom(h))
+ panel('自研主机','lab',section+(m?btn('consoleWar','🕹️ 进入千万级自研主机霸主战（芯片/独占/直营店）','btn green'):'')+showroom(h))
 }
 function tuneDeck(){
  const draft=rack().draft;if(!draft)return;
@@ -8751,8 +9586,12 @@ function projectUI(){
  const pct=jobProgressPct(j);
  const cLeft=contractDaysLeft(j);
  const subProg=j.type==='contract'&&j.req?orderScore(j)+(cLeft!=null?' · 剩余 '+cLeft+' 天':''):j.stage==='testing'?'剩余 '+j.bugs+' 只程序虫 · 修完即结束':j.done+'/'+j.length+' 周';
+ const aaaAddonBox=isDev()&&j.size>=2&&j.stage==='work'?'<div class="card addonBox">'+h3('🎬 百万级 3A / 旗舰外包加码','花大钱堆满品质与全球卖相')+AAA_ADDONS.map(a=>{
+  const bought=!!j.addons?.[a.id];
+  return tile('buyAddon:'+a.id,icon('trophy',28),a.name,a.desc,pill(bought?'已采购':short(a.cost)),bought||G.cash<a.cost)
+ }).join('')+'</div>':'';
  panel(jobStage(),isDev()?'dev':'biz',`<div class="row">${isDev()?art(j,58):icon('biz',52)}<div class="grow">${h3(esc(j.title),subProg)}<div class="bar"><i style="width:${pct}%"></i></div></div></div>`+
- (isDev()?competitorHint(j)+audienceHint(j)+(j.preorder?tip('🔥 未售先火！'+(j.preorder.reason?j.preorder.reason+'，':'')+'门外已排起粉丝预订长队（已订 '+fmt(j.preorder.count)+' 份），发售后前 3 周销量将明显爆发！',true):(()=>{const r=preorderRule(j),cur=j.output?.sum?.[r.focusK]||0,curP=j.output?.sum?.[0]||0;return tip('📣 粉丝排队预购门槛：本作看重<b>'+r.focusName+'</b>（需 ≥ '+r.minFocus+' 点，当前 '+cur+'）且<b>策划</b>不拉胯（需 ≥ '+r.minPlan+' 点，当前 '+curP+'，企划非 C 档）')})())+projectTotals(j)+activeStageUI(j)+creditsCard(j)+stats(kinds.map((k,i)=>[k,j.skills[i]]))+jobExtras(j)+tip(`${genres[j.genre]} · ${topics[j.topic]} · ${deviceLabel(j)}　投入 ${cash(j.cost)}<br>${j.stage==='testing'?'还有 '+j.bugs+' 只程序虫，修复后会进入发售界面。':j.done<j.length/2?'开发时会遇到经营事件，进度到一半时还有试玩反馈。':'完成整合后，可以选择消灭程序虫或直接发售。'}`):contractWork(j)+tip(`完工后净收入 ${cash(j.reward)}，灵感 +${j.idea}。`+(j.penalty?`<br>限时剩余 ${cLeft} 天，超时未攒齐点数将无奖金、赔付违约金 ${cash(j.penalty)} 且全员心情 −15！`:''),cLeft!=null&&cLeft<=3))+
+ (isDev()?competitorHint(j)+audienceHint(j)+(j.preorder?tip('🔥 未售先火！'+(j.preorder.reason?j.preorder.reason+'，':'')+'门外已排起粉丝预订长队（已订 '+fmt(j.preorder.count)+' 份），发售后前 3 周销量将明显爆发！',true):(()=>{const r=preorderRule(j),cur=j.output?.sum?.[r.focusK]||0,curP=j.output?.sum?.[0]||0;return tip('📣 粉丝排队预购门槛：本作看重<b>'+r.focusName+'</b>（需 ≥ '+r.minFocus+' 点，当前 '+cur+'）且<b>策划</b>不拉胯（需 ≥ '+r.minPlan+' 点，当前 '+curP+'，企划非 C 档）')})())+projectTotals(j)+activeStageUI(j)+aaaAddonBox+creditsCard(j)+stats(kinds.map((k,i)=>[k,j.skills[i]]))+jobExtras(j)+tip(`${genres[j.genre]} · ${topics[j.topic]} · ${deviceLabel(j)}　投入 ${cash(j.cost)}<br>${j.stage==='testing'?'还有 '+j.bugs+' 只程序虫，修复后会进入发售界面。':j.done<j.length/2?'开发时会遇到经营事件，进度到一半时还有试玩反馈。':'完成整合后，可以选择消灭程序虫或直接发售。'}`):contractWork(j)+tip(`完工后净收入 ${cash(j.reward)}，灵感 +${j.idea}。`+(j.penalty?`<br>限时剩余 ${cLeft} 天，超时未攒齐点数将无奖金、赔付违约金 ${cash(j.penalty)} 且全员心情 −15！`:''),cLeft!=null&&cLeft<=3))+
  btn('resume',G.pause?'继续工作':'回到办公室','btn primary'))
 }
 function genreUI(){
@@ -8774,7 +9613,7 @@ function scopeUI(){
  (D.sequelOf?tip('🔥 正在策划《'+esc(D.sequelOf)+'》第 '+D.sequelNum+' 部正统续作！铁粉保底销量 +'+seqGain+'%，免疫同题材厌倦惩罚，并可自由升级到最新买下的高热度平台！',true):'')+
  `<div class="row">${art(D,51)}<div class="grow">${h3('作品名称',genres[D.genre]+' · '+topics[D.topic])}<input style="width:100%" id="gamename" maxlength="14" aria-label="作品名称" placeholder="${naming(D)}" value="${esc(D.custom||naming(D))}"></div></div>`+
  '<div class="line"><h3>发行平台</h3>'+btn('planCalendar','平台日历 ›','calLink')+'</div>'+machineOptions(D)+
- h3('项目规模','仅含研发费与平台适配费，工资按月于 5 号扣除')+opts(labels,D.size,'size',i=>i===2&&!has(4)?'需多核渲染':duration[i]+' 周',i=>i===2&&!has(4))+
+ h3('项目规模','仅含研发费与平台适配费，工资按月于 5 号扣除')+opts(labels,D.size,'size',i=>i===2&&!has(4)?'需多核渲染':i===3&&(!has(4)||G.studio<3)?'需别墅+多核':i===3?duration[i]+'周 · 1200万':duration[i]+' 周',i=>(i===2&&!has(4))||(i===3&&(!has(4)||G.studio<3)))+
  h3('阶段负责人','企划 → 程序 → 美术 → 音乐')+assignmentMode(D.autoLeads,true)+stats([['项目预算',cash(cost)],['可用资金',cash(G.cash)]])+gameSpecs(D,true)+professionHint(teamEffects())+tip('预计销量加成 '+signed(ri((onNewTitle(D)+hype(D)*.13)*100))+'% · 团队品质 '+signed(teamwork())+(forecast()?'<br>'+esc(forecast()):''))+
  competitorHint(D)+tip(shortage?'资金不足。可通过「事务 → 外包订单」赚取资金。':`当前全员月薪 ${cash(monthlySalary())}（每月 5 号自动扣款），立项后请预留发薪资金。`,shortage)+
  `<div class="flex">${btn('backplan','上一步')+btn('start','立项开发','btn primary',shortage)}</div>`)
@@ -8823,6 +9662,7 @@ function ownerUI(banterText){
   '<div class="row ownerCard">'+ownerPortrait(74)+'<div><small>'+esc(G.name)+' · 老板</small><h3>'+ownerName+'</h3></div></div>'+
   tip('「'+esc(message)+'」',!!banterText)+
   btn('ownerFlirt','💋 凑过去听她自言自语 / 聊两句','btn')+
+  tile('luxury','<span class="luxIcon">💎</span>','老板娘豪门消费（超跑 / 游艇 / 海岛）','已购 '+luxuryCount()+' / 3 · 解锁顶级骚话与游艇秘密嘿咻彩蛋',pill('进入'))+
   tile('expand',officeIcon(G.studio,34),venues[G.studio].name,moveSummary())+
   stats([['在职员工',G.staff.length+' 人'],['已发作品',G.works.length+' 款'],['最高评分',top?scoreText(top.rating)+' 分':'—']])+
   stats([['可用资金',cash(G.cash)],['每月5号发薪',cash(monthlySalary())]])+
@@ -8836,7 +9676,7 @@ function teamUI(){
  let s=totals();panel('制作团队','team',appearanceOptions()+(G.staff.length>deskCount()?tip('旧档成员全部保留。'+deskCount()+' 台电脑以外的同事在协作位工作，空位腾出后自动补位。'):'')+h3('全队能力',G.staff.length+' / '+cap()+' 人　月薪 '+cash(monthlySalary())+'（每月5号扣）')+stats(kinds.map((k,i)=>[k,s[i]]))+teamExtras()+professionHint(teamEffects())+
  G.staff.map((m,i)=>tile('member:'+i,portrait(m.id,41),esc(who(m.id))+'　Lv.'+roleLevel(m)+(m.volunteer||isFanId(m.id)?' · ¥0/月':''),profileRole(m)+' · 月薪 '+(salaryOf(m)?cash(salaryOf(m)*4):'¥0')+' · 心情 '+morale(m)+' · '+stateOf(m,i),pill(roleLevel(m)===careerCap(careerOf(m).job)?'转职':'技能'))).join('')+
  '<div class="flex">'+btn('beach','<img class="snapshot" width="36" height="27" alt="" src="'+photo+'">海边合影')+
- btn('hire',G.staff.length<cap()?'＋ 招聘成员':'人才市场','btn primary')+'</div>'+(G.staff.length>=cap()&&G.studio<3?btn('expand','查看搬迁进度'):''))
+ btn('hire',G.staff.length<cap()?'＋ 招聘成员':'人才市场','btn primary')+'</div>'+(G.staff.length>=cap()&&G.studio<4?btn('expand',G.studio===3?'查看摩天大厦扩建':'查看搬迁进度'):''))
 }
 function beachUI(){
  panel('海边合影','fans','<figure class="beachShot"><img alt="海边的涛爷、大权和杰弟"><figcaption>'+
@@ -8854,6 +9694,7 @@ function memberUI(i){
  ['黑色 T 恤','银灰外套'].map((label,k)=>btn('outfit:'+k,label,'opt'+(!!k===!!G.jiediJacket?' on':''))).join('')+'</div></div>':'')+
  stats(kinds.map((k,n)=>[k,skillOf(m,n)]))+ideaBlock(m,i)+currentSkill(m,i)+
  tip('心情 '+morale(m)+' / 100'+(roleBonusText(m)?'<br>'+roleBonusText(m):''))+
+ btn('eliteTrain:'+i,'✈️ 海外顶级深造（突破上限 · '+short(eliteTrainCost(m))+'）','btn primary',G.cash<eliteTrainCost(m)||(m.eliteCount||0)>=8)+
  btn('care:'+i,'安排休整 · 心情 +15　¥1,500','btn green',G.cash<1500||morale(m)>=100)+
  '<div class="flex">'+btn('team','返回团队')+btn('fireAsk:'+i,canFire?'辞退员工':'至少保留 2 人','btn danger',!canFire)+'</div>')
 }
@@ -8866,8 +9707,13 @@ function fireAskUI(i){
 function canSign(id){
  return canRecruit(id)||(isFanId(id)&&availableFans().includes(id))
 }
-const channels=[['社区招募',9000,82,95],['专业招聘',26000,100,112],['猎头推荐',55000,117,130]];
+// [name, signFee, minPct, maxPct, searchFee]
+const channels=[['社区招募',9000,82,95,1800],['专业招聘',26000,100,112,6000],['猎头推荐',55000,117,130,15000]];
 let hireTier=0;
+function hasPaidBatch(k){
+ const c=G.recruitPool?.[k];
+ return !!(c&&c.week===G.week&&c.paid&&Array.isArray(c.ids)&&c.ids.some(id=>canSign(id)))
+}
 const scoreStaff=m=>[0,1,2,3].reduce((v,i)=>v+skillOf(m,i),0);
 const recruitBase=()=>G.staff.reduce((v,m)=>v+scoreStaff(m),0)/G.staff.length;
 // Keep identities tied to their original roster slots, even after a nickname edit.
@@ -8896,7 +9742,7 @@ function shortlist(refresh=false){
  const uniq=[...new Set(order)];
  const rolls={};
  for(const id of uniq)rolls[id]=floor(Math.random()*6);
- G.recruitPool[hireTier]={week:G.week,ids:[],rolls};
+ G.recruitPool[hireTier]={week:G.week,ids:[],rolls,paid:true};
  const chosen=[];
  for(const id of uniq){
   const value=scoreStaff(applicant(id)),rank=originRank(id);
@@ -8950,14 +9796,30 @@ function hireUI(){
  }).join('')+'</div>'):'';
  panel('招聘中心','team',legendCard+h3('选择招聘预算',deskCount()+' 台电脑 · '+G.staff.length+' 人')+
  tip('在职人均综合能力 '+recruitBase().toFixed(1)+'，新人的四项总分最高 '+floor(recruitBase()*1.3)+'。每轮随机出现 3 至 8 位候选人；粉丝够多时，还会有铁粉慕名免费求职！')+
- channels.map(([name,p,lo,hi],k)=>tile('searchCrew:'+k,icon(['team','biz','trophy'][k],36),['低档','中档','高档'][k]+' · '+name,'新人综合能力约为团队平均的 '+lo+'% 至 '+hi+'%',pill(cash(p)))).join('')+
+ channels.map(([name,p,lo,hi,sf],k)=>{
+  const active=hasPaidBatch(k);
+  return tile('searchCrew:'+k,icon(['team','biz','trophy'][k],36),['低档','中档','高档'][k]+' · '+name,'能力约为团队平均 '+lo+'%–'+hi+'% · '+(active?'本周已付寻访费，可直接复看':'寻访费 '+cash(sf)+' + 签约费 '+cash(p)),pill(active?'查看本批':'寻访 '+cash(sf)),!active&&G.cash<sf)
+ }).join('')+
  tip('现有资金 '+cash(G.cash)+' · 当前粉丝 '+fmt(G.fans)+'。已离职员工保留原有能力，满 12 周可返聘。')+btn('team','返回团队'))
 }
-function applicants(k,animate=true){
+function openCrewChannel(k,forceRefresh=false){
+ const ch=channels[k];if(!ch)return;
+ const sf=ch[4],already=hasPaidBatch(k);
+ if(forceRefresh||!already){
+  if(G.cash<sf){toast('资金不足！需要寻访费 '+cash(sf));return}
+  G.cash-=sf;G.spent=(G.spent||0)+sf;
+  save();hud();tone('ok');
+  toast('已支付 '+ch[0]+' 寻访费 −'+cash(sf)+'（余额 '+cash(G.cash)+'）');
+  applicants(k,true,true);
+ }else{
+  applicants(k,false,false);
+ }
+}
+function applicants(k,animate=true,forceRefresh=animate){
  hireTier=k;
- const p=channels[k][1],full=G.staff.length>=cap(),base=recruitBase();
- // Fresh random batch whenever entering a channel or clicking refresh; keep same batch when returning from preview.
- const ids=shortlist(animate);
+ const p=channels[k][1],sf=channels[k][4],full=G.staff.length>=cap(),base=recruitBase();
+ // Refresh only when paid; keep current paid batch when returning from candidate details.
+ const ids=shortlist(forceRefresh);
  const rows=ids.map(id=>applicant(id));
  function list(filter){
  return rows.filter(filter).sort((a,b)=>(isFanId(b.id)-isFanId(a.id))||scoreStaff(b)-scoreStaff(a)).map(m=>{
@@ -8968,11 +9830,11 @@ function applicants(k,animate=true){
  const featured=rows;
  const reunion=list(m=>G.news.archive[m.id]&&!isFanId(m.id));
  panel(channels[k][0],'team',(animate?'<div class="interviews'+(featured.length>5?' crowded':'')+'"><b>面试进行中</b>'+featured.map(m=>portrait(m.id,featured.length>6?34:43)).join('')+'</div>':'')+
- '<div class="line">'+btn('hire','‹ 换档','btn')+'<b>签约 '+cash(p)+'</b><small>人均 '+base.toFixed(1)+'</small></div>'+
- (full?tip(G.studio===1?'小作坊已满员，可先面试或去团队辞退腾出工位。满 24 周且累计收入 10 万搬进写字楼。':'工位已满，可先面试或去团队辞退腾出工位。',true):G.cash<p?tip('资金不足，暂时只能面试（慕名粉丝可免费签约）。',true):'')+
- h3('本轮面试 · '+rows.length+' 人','每轮随机 3–8 人，点名片查看')+list(m=>!G.news.archive[m.id]||isFanId(m.id))+
+ '<div class="line">'+btn('hire','‹ 换档','btn')+'<b>签约 '+cash(p)+' · 余额 '+cash(G.cash)+'</b><small>人均 '+base.toFixed(1)+'</small></div>'+
+ (full?tip(G.studio===1?'创业车库已满员，可先面试或去团队辞退腾出工位。满 24 周且累计收入 10 万搬进写字楼。':'工位已满，可先面试或去团队辞退腾出工位。',true):G.cash<p?tip('资金不足，暂时只能面试（慕名粉丝可免费签约）。',true):'')+
+ h3('本轮面试 · '+rows.length+' 人','已付本周寻访费，点名片查看')+list(m=>!G.news.archive[m.id]||isFanId(m.id))+
  (reunion?h3('返聘','保留原有技能')+reunion:'')+
- '<div class="flex">'+btn('searchCrew:'+k,'🔄 换一批候选人','btn')+btn('hire','换招聘预算','btn')+'</div>');
+ '<div class="flex">'+btn('refreshCrew:'+k,'🔄 换一批（'+cash(sf)+'）','btn',G.cash<sf)+btn('hire','换招聘预算','btn')+'</div>');
  if(animate){tone('up');const el=modal.querySelector('.interviews');setTimeout(()=>{if(el.isConnected)el.firstChild.textContent='面试名单已就绪'},1050)}
 }
 const fanQuotes=[
@@ -9080,14 +9942,17 @@ function legendEventUI(){
   return
  }
  const id=ev.id,offer=legendOffer(id),full=G.staff.length>=cap();
- const isGorilla=id===36,isJobs=id===35,isPharaoh=id===38;
+ const isGorilla=id===36,isJobs=id===35,isPharaoh=id===38,isCarmack=id===39,isKojima=id===40,isMusk=id===41;
  tone('cheer');
- const headline=isPharaoh?'👑 神秘金棺送达：埃及法老王主动应聘！':isGorilla?'🍌 走失的大猩猩主动应聘！':isJobs?'🌟 世界级开发者「乔不斯」登门拜访！':'🎮 像素传奇「宫本叔」慕名来访！';
- const quote=isPharaoh?'「朕在金字塔躺了三千年，实在忍不了隔壁木乃伊天天剧透攻略！朕自带黄金审美与千年灵气，只要安家供奉到位、每月备足汽水，朕替你们打造流传千年的神作！」':
+ const headline=isMusk?'🚀 火星狂人「马斯克」空降工作室！':isKojima?'🎬 电影叙事鬼才「小岛监督」登门合作！':isCarmack?'🖥️ 3D 图形教父「卡神」慕名来访！':isPharaoh?'👑 神秘金棺送达：埃及法老王主动应聘！':isGorilla?'🍌 走失的大猩猩主动应聘！':isJobs?'🌟 世界级开发者「乔不斯」登门拜访！':'🎮 像素传奇「宫本叔」慕名来访！';
+ const quote=isMusk?'「造火箭太累了，听说你们已经成游戏帝国了？签下我，我直接帮你们发推上热搜，顺便把引擎代码全部重写成火星级！」':
+  isKojima?'「我想做一款包含 4 小时播片、让评委当场落泪的 3A 传世神作。把预算和团队交给我吧！」':
+  isCarmack?'「我研究了你们的渲染管线，还有 10 倍优化空间！只要签约费到位，我来帮你们把次世代 3A 帧率拉满！」':
+  isPharaoh?'「朕在金字塔躺了三千年，实在忍不了隔壁木乃伊天天剧透攻略！朕自带黄金审美与千年灵气，只要安家供奉到位、每月备足汽水，朕替你们打造流传千年的神作！」':
   isGorilla?'「呜呜吼吼！（递上一张沾着香蕉皮的简历）我在动物园看别人写代码早就手痒了！给我一笔香蕉安家费就能入职，平时最爱找大家一起嘿咻贴贴～」':
   isJobs?'「我试玩了你们的作品，设计直觉非常惊艳。如果有诚意的话，我可以加入你们一起做出改变行业的产品。」':
   '「哈哈，很久没看到这么纯粹好玩的游戏社了！正好手头有空，要不要请我来搭把手做几款神作？」';
- const altLabel=ev.reinvite?'先回招聘中心':(isPharaoh?'送一箱限量汽水婉拒（粉丝 +220 · 灵感 +15）':isGorilla?'送一串香蕉婉拒（粉丝 +60 · 灵感 +3）':isJobs?'互留名片（灵感 +8 · 解锁后续招聘）':'虚心请教（灵感 +10 · 解锁后续招聘）');
+ const altLabel=ev.reinvite?'先回招聘中心':(isMusk||isKojima||isCarmack?'互留名片（粉丝 +800 · 灵感 +15 · 解锁后续邀请）':isPharaoh?'送一箱限量汽水婉拒（粉丝 +220 · 灵感 +15）':isGorilla?'送一串香蕉婉拒（粉丝 +60 · 灵感 +3）':isJobs?'互留名片（灵感 +8 · 解锁后续招聘）':'虚心请教（灵感 +10 · 解锁后续招聘）');
  const hireLabel=full?'工位已满（可先留印记）':isPharaoh?'👑 恭迎法老入座（供奉 '+cash(offer.fee)+'）':isGorilla?'🍌 破格录用（香蕉费 '+cash(offer.fee)+'）':'🌟 诚邀加盟（签约 '+cash(offer.fee)+'）';
  const monSal=salaryOf(offer)*4;
  panel(headline,'trophy',
@@ -9120,7 +9985,7 @@ function signTalk(id){
  if(!roster[id]||!canSign(id)||G.staff.length>=cap())return;
  const m=applicant(id),fan=isFanId(id),price=fan?0:channels[hireTier][1];
  const pool=fan?[...fanQuotes]:[...banter[skillId(id)],['这预算挺节俭啊，签字笔我自己带了。','待遇还行，茶水间的饼干也算福利吧？','猎头说我是核心人才，工位能不能离老板远一点？'][hireTier],
- ['这小作坊挺温馨，转个身就能开全员大会。','写字楼真气派。电梯堵车算迟到吗？','别墅办公？我刚才差点在院子里迷路。'][G.studio-1]];
+ ['这破车库漏风又挤，但大神都是从车库起步的！','写字楼真气派。电梯堵车算迟到吗？','别墅办公？我刚才差点在院子里迷路。','这云端摩天大厦太炸了！站在落地窗前像在俯瞰整个游戏界！'][Math.min(3,Math.max(0,(G.studio||1)-1))]].filter(Boolean);
  if(!fan&&G.news.archive[id])pool.unshift('又见面了。这回我的杯子还在吧？');
  const phrase=pickOne(pool.filter(t=>t!==signTalk.last));signTalk.last=phrase;
  panel('签约面谈','team','<div class="interviews joined">'+portrait(id,80)+'<b>'+esc(who(id))+' · '+profileRole(m)+'</b></div>'+
@@ -9142,11 +10007,12 @@ function signTalk(id){
 function recruitNow(id){
  if(!roster[id]||!canSign(id)||G.staff.length>=cap())return;
  const offer=applicant(id),fan=isFanId(id),price=fan?0:channels[hireTier][1];
- if(price>0&&!buy(price,0,()=>signOn(id,offer)))return;
+ if(price>0&&!buy(price,0,()=>{G.spent=(G.spent||0)+price;signOn(id,offer)}))return;
  if(price===0)signOn(id,offer);
- save();tone('win');const m=worker(id);
+ save();hud();tone('win');const m=worker(id);
+ if(price>0)toast('已签约 '+who(id)+' · 实扣签约费 −'+cash(price)+'（余额 '+cash(G.cash)+'）');
  panel('欢迎新同事','team','<div class="interviews joined">'+portrait(id,82)+'<b>'+esc(who(id))+' 已入职</b></div>'+
- h3(profileRole(m),'综合能力 '+scoreStaff(m))+stats(kinds.map((k,i)=>[k,skillOf(m,i)]))+tip(fan?'粉丝慕名加入！签约 ¥0 · 月薪 ¥0':'签约支出 '+cash(price)+' · 月薪 '+cash(salaryOf(m)*4)+'（每月5号扣）')+btn('team','查看团队','btn primary')+btn('close','回到办公室'))
+ h3(profileRole(m),'综合能力 '+scoreStaff(m))+stats(kinds.map((k,i)=>[k,skillOf(m,i)]))+tip(fan?'粉丝慕名加入！签约 ¥0 · 月薪 ¥0':'已实扣签约费 −'+cash(price)+' · 当前资金 '+cash(G.cash)+' · 月薪 '+cash(salaryOf(m)*4)+'（每月5号扣）')+btn('team','查看团队','btn primary')+btn('close','回到办公室'))
 }
 
 function deskPicture(id){
@@ -9206,7 +10072,9 @@ function bookUI(i){
 }
 function bizUI(){
  panel('工作室事务','biz',h3(esc(G.name),'Lv.'+G.studio+' · '+venues[G.studio].name)+
- tile('owner',ownerPortrait(40),ownerName,'老板办公室 · 经营概况')+
+ tile('empire',icon('trophy',34),'👑 汽水游戏帝国中心','摩天大厦(5000万) · 收购竞品 · 1亿主题公园 · 豪门消费',pill('V3.0'))+
+ tile('liveOps',icon('hot',34),'🎰 长线网游 / 抽卡中心','运营中 '+empireState().liveOps.length+'/'+liveOpCap()+' 款 · 持续印钞、开卡池与突发危机',pill(empireState().liveOps.length?'运营中':'开启'))+
+ tile('owner',ownerPortrait(40),ownerName,'老板办公室 · 经营概况与豪门资产')+
  tile('journal',icon('works',32),'工作室事件簿','查看你的选择、后续剧情和经营状态',pill(G.news.count+' 次'))+
  tile('calendar',icon('dev',34),'平台日历','回看发布会，查看新机预告和退市时间')+hardwareTile()+
  tile('jobs',icon('biz',34),'接外包',G.job?'完成当前项目后开放':'短期订单，赚取资金和灵感','',!!G.job)+
@@ -9218,7 +10086,7 @@ function bizUI(){
 }
 function jobsUI(){
  const board=weeklyJobs();
- const guide=['','小屋开放 3 种，周一随机排序。写字楼再开放 2 种。','写字楼开放 5 种，每周随机选 3 单。搬进别墅后开放专家单。','别墅开放全部 6 种，每周随机选 3 单。'][G.studio];
+ const guide=['','车库开放 3 种，周一随机排序。写字楼再开放 2 种。','写字楼开放 5 种，每周随机选 3 单。搬进别墅后开放专家单。','别墅开放全部 6 种，每周随机选 3 单。','汽水游戏大厦开放全部 6 种，每周随机选 3 单。'][G.studio]||'开放全部 6 种外包，每周随机选 3 单。';
  panel('外包订单','biz',h3('本周 3 单','周一刷新')+tip(guide)+tip('外包需在<b>限时内</b>攒齐所需各项点数即可领奖金！若超时未完成，不仅<b>没有奖金</b>，还要赔付<b>违约罚金</b>并导致全员心情大跌，请量力接单。')+
  (G.lastDeal?.workLog?'<details><summary>上次交付 · '+esc(G.lastDeal.title)+'</summary>'+contractWork(G.lastDeal)+'</details>':'')+
  board.map(i=>jobs[i]).map(([n,diff,c,v,s,req,lim,pen],idx)=>tile('take:'+board[idx],icon('biz',27),n+' · '+jobDiffLabel(diff),s+'<br><b>共 '+req.reduce((a,b)=>a+b,0)+' 点 · '+contractReqText(req)+'</b><br>限时 '+lim+' 天 · 违约罚金 '+cash(pen)+' · 灵感 +'+v,pill('+'+cash(c)))).join('')+btn('biz','返回事务'))
@@ -9269,13 +10137,14 @@ function energyInfo(m){
 function moveSummary(){
  const v=venues[G.studio+1];
  if(!v)return '已入驻最高等级 · '+G.staff.length+'/'+cap()+' 人';
+ if(v.buyCost)return '可在帝国中心花 '+cash(v.buyCost)+' 购建 · 扩至 '+v.seats+' 人';
  const time=Math.max(0,v.weeks-G.week), money=Math.max(0,v.goal-G.gross);
  return [time?'还需 '+time+' 周':'时间达标',money?'还差 '+cash(money):'收入达标'].join(' · ')
 }
 function moveButton(){
  const here=venues[G.studio],next=venues[G.studio+1];
- const progress=next?Math.min(1,G.week/next.weeks,G.gross/next.goal):1;
- return btn('expand',officeIcon(G.studio,32)+'<div><b>'+here.name+'</b><small>V2.1 · '+deskCount()+' 台电脑'+'</small><div class="bar"><i style="width:'+progress*100+'%"></i></div></div>','panel moveHud',false,here.name+' · '+moveSummary())
+ const progress=next?(next.buyCost?Math.min(1,G.cash/next.buyCost):Math.min(1,G.week/next.weeks,G.gross/next.goal)):1;
+ return btn('expand',officeIcon(G.studio,32)+'<div><b>'+here.name+'</b><small>V3.0 · '+deskCount()+' 台电脑'+'</small><div class="bar"><i style="width:'+progress*100+'%"></i></div></div>','panel moveHud',false,here.name+' · '+moveSummary())
 }
 function deskStyleOptions(origin){
  const cur=deskStyle();
@@ -9294,7 +10163,7 @@ function expandUI(){
  const next=venues[i+1];
  if(next){
    const meter=(k,a,b,isMoney)=>'<div class="line"><b>'+k+'</b><small>'+(isMoney?cash(a):a)+' / '+(isMoney?cash(b):b+' 周')+'</small></div><div class="bar"><i style="width:'+Math.min(100,100*a/b)+'%"></i></div>';
-   progress='<div class="card">'+h3('下一站 · '+next.name)+meter('经营时间',G.week,next.weeks,false)+meter('累计收入',G.gross,next.goal,true)+'<p class="good">'+moveSummary()+'</p></div>'
+   progress=next.buyCost?('<div class="card">'+h3('终极总部 · '+next.name)+meter('建造预算',G.cash,next.buyCost,true)+'<p class="good">'+moveSummary()+'</p>'+btn('buySkyscraper','🏙️ 耗资 5,000 万建造汽水游戏大厦','btn primary',G.cash<next.buyCost)+'</div>'):('<div class="card">'+h3('下一站 · '+next.name)+meter('经营时间',G.week,next.weeks,false)+meter('累计收入',G.gross,next.goal,true)+'<p class="good">'+moveSummary()+'</p></div>')
  }
  panel('办公室搬迁','logo',deskStyleOptions(0)+stats([['经营周数',G.week],['累计收入',cash(G.gross)],['电脑',deskCount()+' 台']])+progress+cards+
  tip('经营时间和累计收入同时达标，自动免费搬家。每次搬迁，新项目品质再加 2。游戏回款、外包和奖金等到账计入收入，初始资金不计入，支出不扣进度。'+(G.legacyIncome?'旧档缺少部分流水，已按可查回款、奖励和外包保底金额估算。':''))+
@@ -9325,12 +10194,32 @@ function soundUI(){
   tip('拖动滑块可分别调节<b>背景音乐</b>与<b>游戏音效</b>大小，也可直接点「关 / 轻 / 中 / 响」快捷档位，修改会自动保存。')+
   btn('close','完成并返回','btn primary'))
 }
+function saveBackupUI(){
+ const code=exportSaveCode();
+ panel('复制存档码（防丢档）','gear',
+  tip('把下面整段存档码粘到微信「文件传输助手」或备忘录里。哪怕清缓存、换网址或换新手机，一粘贴立刻恢复！')+
+  `<div class="saveSummary"><b>${esc(G.name)}</b> · ${date()} · 资金 ${cash(G.cash)} · 作品 ${G.works.length} 款 · 团队 ${G.staff.length} 人</div>`+
+  `<textarea id="saveCodeOut" class="saveCodeBox" readonly aria-label="存档码">${esc(code)}</textarea>`+
+  `<div class="flex">${btn('copySaveCode','📋 一键复制存档码','btn primary')}${btn('downloadSaveFile','💾 下载存档文件','btn')}</div>`+
+  btn('settings','返回设置'))
+}
+function saveImportUI(){
+ panel('恢复存档（导入）','gear',
+  tip('把之前备份的存档码（以 QS3: 开头）粘贴到下方，或选择之前下载的 .json 存档文件。导入后会覆盖当前进度。',true)+
+  `<textarea id="saveCodeIn" class="saveCodeBox" placeholder="在此粘贴 QS3:... 存档码" aria-label="粘贴存档码"></textarea>`+
+  `<input id="saveFileIn" type="file" accept=".json,.txt,application/json,text/plain" hidden>`+
+  `<div class="flex">${btn('applySaveCode','📥 确认恢复存档','btn primary')}${btn('pickSaveFile','📂 选择存档文件','btn')}</div>`+
+  btn('settings','返回设置'))
+}
 function settingsUI(){
  panel('设置与存档','gear',h3('工作室名称')+
  `<div class="flex"><input aria-label="工作室名称" maxlength="7" id="studio" value="${esc(G.name)}">${btn('rename','保存社名','btn fix')}</div>`+
  audioControlsHTML(1)+
  deskStyleOptions(1)+
- tip(memory?'每周和每次决策后自动存档。请用同一浏览器打开同一路径的文件。':'浏览器禁止本地存储。当前进度将保留至关闭页面。',!memory)+
+ '<div class="backupCard">'+h3('🛡️ 存档双保险与防丢迁移',idbReady?'本地双备份已开启':'自动存档运行中')+
+ `<div class="flex">${btn('openBackup','📋 复制 / 导出存档码','btn primary')}${btn('openImport','📥 粘贴 / 导入存档','btn')}</div>`+
+ '<small>平时自动双重保存；换手机或清缓存前点一下「复制存档码」发给自己即可永不丢档。</small></div>'+
+ tip(memory?'每周和每次决策后自动存档。手机建议添加到主屏幕并偶尔备份存档码。':'浏览器禁止本地存储。请务必复制存档码留存！',!memory)+
  `<div class="flex">${btn('tutorial','玩法说明')}</div>`+
  btn('save','保存并返回','btn primary')+btn('reset','重新开始','btn danger'))
 }
@@ -9338,13 +10227,14 @@ function tutorialUI(){
  panel('玩法说明','idea',h3('第一款游戏怎么做？')+`<p>点「开发游戏」，选择玩法与题材，再选规模和平台。火焰标志代表本季流行。先做一款小品。通过发售、培训和研究获得更多玩法和题材，具体条件见灵感手册。</p><p>企划书、程序、美术和音乐各占四分之一工期。根据能力选人，也可以自动推荐。连任时发挥降到六成，连做两段会没好想法。交给别人接手，三天后自然恢复，也能花钱散心。</p><p>全员薪资统一于<b>每月 5 号</b>自动扣除，每月初（1 号）会预告发薪。立项预算只收研发费与适配费，请为 5 号留足现金；缺钱或灵感可以在「事务 → 外包订单」接限时点数外包（超时未达标将扣违约罚金并降低全员心情）。</p><p>每 12 至 16 周会有新主机或新平台上市，上市周将强制受邀观看发布会并决定是否购买开发授权（海盐电脑免授权，主机需购授权）。研究「掌机开发包」可享掌机授权 6 折、适配减半与品质 +3；「多核渲染」享家用主机授权 7 折与解锁旗舰。同平台多发作品可积累熟练度（最高 Lv.5）与平台粉丝。</p><p>开发中超预期且高品质的作品会引发门外粉丝排长队预购，发售后前 2 至 3 周销量明显爆发。评分 ≥ 7.5 或突破预期/大卖的作品可在陈列室或企划页开启<b>正统续作</b>（免连做惩罚并享铁粉保底），长期断更热门续作会流失部分老粉。</p><p>第 4 年起，已发售 5 款游戏并掌握多核渲染后，可在「研究 → 自研主机」选择配件、试产和定价。新机上市后可以给它开发游戏。</p><p>每天 08:00 上班，22:00 下班。精力条耗尽会摸鱼，休息时或向同事请教后可触发「我来灵感了」（爆气冒光 + 专属音乐 + 3.5× 加速迸发飞球）。每周可能遇到被骗/中彩票、开发断电、粉丝慕名免费求职或传奇人物来访（错过的传奇随时可在「招聘中心 → 传奇名片夹」再次邀请）。</p><p>点击顶部粉丝数，滚动查看不同年龄的爱好。点击员工名牌可升级、转职或辞退（至少保留 2 人）。经营时间和累计收入都达标后免费搬入写字楼与超大别墅区。</p>`+
  tip('点击左上角的目标领奖。完成 7 个目标即可捧起金汽水大奖，之后仍能继续经营。')+btn('settings','返回设置'))
 }
-function act(k,i){
+function act(k,i,raw){
  if(k==='lessonSound')return toggleLessonSound();
  if(G.lesson)return handleLesson(k);
  if(k!=='levelPath'&&k!=='train')tone('click');
  let oldscroll=modal.querySelector('.content')?.scrollTop||0;
- let oldTitle=$('gamename');if(oldTitle)D.custom=oldTitle.value;
+ let oldTitle=$('gamename');if(oldTitle&&D)D.custom=oldTitle.value;
  if(wheelAction(k,i))return;
+ if(typeof empireAction==='function'&&empireAction(k,raw))return;
  if(doAssignUI(k,i)){if(k==='autoPlan'||k==='autoNext')modal.querySelector('.content').scrollTop=oldscroll;return}
  switch(k){
  case 'close':if(!locked)closeUI();break;
@@ -9520,8 +10410,9 @@ function act(k,i){
   const id=ev.id,offer=legendOffer(id);
   G.legendsUnlocked??={};G.legendsUnlocked[id]=true;
   if(i===1&&G.staff.length<cap()&&G.cash>=offer.fee){
-   G.cash-=offer.fee;
+   G.cash-=offer.fee;G.spent=(G.spent||0)+offer.fee;
    signOn(id,offer);worldKey='';recalc();save();hud();tone('cheer');
+   toast('传奇加盟！已实扣签约费 −'+cash(offer.fee)+'（余额 '+cash(G.cash)+'）');
    const m=worker(id);
    panel('传奇人物正式加盟！','trophy','<div class="interviews joined">'+portrait(id,84)+'<b>'+esc(who(id))+' 已加入团队</b></div>'+
     h3(profileRole(m),'综合能力 '+scoreStaff(m)+' · 月薪 '+cash(salaryOf(m)*4))+stats(kinds.map((k,n)=>[k,skillOf(m,n)]))+
@@ -9530,7 +10421,8 @@ function act(k,i){
   }else if(ev.reinvite){
    hireUI()
   }else{
-   if(id===38){addFans(220);G.ideas+=15;save();hud();closeUI();tone('win');toast('法老收下限量汽水大悦！粉丝 +220 · 灵感 +15（已解锁返聘）')}
+   if(id>=39){addFans(800);G.ideas+=15;save();hud();closeUI();tone('win');toast('与'+who(id)+'互留名片！粉丝 +800 · 灵感 +15（可在人才市场随时诚邀）')}
+   else if(id===38){addFans(220);G.ideas+=15;save();hud();closeUI();tone('win');toast('法老收下限量汽水大悦！粉丝 +220 · 灵感 +15（已解锁返聘）')}
    else if(id===36){addFans(60);G.ideas+=3;save();hud();closeUI();tone('ok');toast('送给大猩猩一串香蕉！粉丝 +60 · 灵感 +3（已解锁返聘）')}
    else{const g=id===35?8:10;G.ideas+=g;save();hud();closeUI();tone('ok');toast('与'+who(id)+'互留名片！灵感 +'+g+'（后续可在人才市场邀请）')}
   }
@@ -9573,8 +10465,9 @@ function act(k,i){
  }
  case 'friends':$('newCrew').scrollIntoView({block:'start'});break;
  case 'preview':if(shortlist().includes(i))previewUI(i);break;
- case 'searchCrew':applicants(i);break;
- case 'backHire':applicants(hireTier,false);modal.querySelector('[data-act="preview:'+i+'"]')?.scrollIntoView({block:'center'});break;
+ case 'searchCrew':openCrewChannel(i,false);break;
+ case 'refreshCrew':openCrewChannel(i,true);break;
+ case 'backHire':applicants(hireTier,false,false);modal.querySelector('[data-act="preview:'+i+'"]')?.scrollIntoView({block:'center'});break;
  case 'renameStaff':renameUI(i);break;
  case 'nameSave':saveName(i);break;
  case 'nameBack':nameBack(i);break;
@@ -9606,9 +10499,63 @@ function act(k,i){
  case 'rename':G.name=$('studio').value.trim()||'汽水游戏社';worldKey='';document.title=G.name+' · '+venues[G.studio].name;save();draw(now+40);settingsUI();hud();toast('社名已更新');break;
  case 'save':closeUI();toast(memory?'已保存至本机':'浏览器未允许存档');break;
  case 'tutorial':tutorialUI();break;
+ case 'openBackup':saveBackupUI();break;
+ case 'openImport':saveImportUI();break;
+ case 'copySaveCode':{
+  const box=$('saveCodeOut');
+  const text=box?box.value:exportSaveCode();
+  const done=()=>toast('存档码已复制！快粘到微信「文件传输助手」留底吧');
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+   navigator.clipboard.writeText(text).then(done).catch(()=>{
+    if(box){box.focus();box.select();try{document.execCommand('copy');done()}catch{toast('请长按上方文本框全选复制')}}
+   })
+  }else if(box){
+   box.focus();box.select();try{document.execCommand('copy');done()}catch{toast('请长按上方文本框全选复制')}
+  }
+  break
+ }
+ case 'downloadSaveFile':{
+  try{
+   const code=exportSaveCode();
+   const blob=new Blob([code],{type:'text/plain;charset=utf-8'});
+   const a=document.createElement('a');
+   a.href=URL.createObjectURL(blob);
+   a.download='汽水游戏社存档-'+date().replace(/\s+/g,'')+'.txt';
+   document.body.appendChild(a);a.click();a.remove();
+   setTimeout(()=>URL.revokeObjectURL(a.href),1500);
+   toast('存档文件已开始下载！');
+  }catch{toast('当前浏览器不支持直接下载，请点「一键复制存档码」')}
+  break
+ }
+ case 'pickSaveFile':{
+  const inp=$('saveFileIn');
+  if(inp){
+   inp.onchange=()=>{
+    const f=inp.files?.[0];if(!f)return;
+    const rd=new FileReader();
+    rd.onload=()=>{const box=$('saveCodeIn');if(box)box.value=String(rd.result||'');toast('已读取文件内容，请点「确认恢复存档」')};
+    rd.readAsText(f,'utf-8');
+   };
+   inp.click();
+  }
+  break
+ }
+ case 'applySaveCode':{
+  const raw=$('saveCodeIn')?.value||'';
+  try{
+   const obj=parseSaveCode(raw);
+   clearFans();replay=null;D=null;marketing=0;tick=0;
+   applyLoadedSave(obj);
+   closeUI();tone('win');
+   toast('存档恢复成功！欢迎回到「'+G.name+'」（'+date()+'）');
+  }catch(e){
+   tone('bad');toast('恢复失败：'+(e?.message||'存档码无效'));
+  }
+  break
+ }
  case 'reset':panel('重新开始','gear',tip('确定要清除当前工作室的全部进度吗？此操作无法撤销。',true)+btn('settings','保留进度','btn primary')+btn('new','确定清除，重新开始','btn danger'));break;
  default:hardwareAct(k,i);break;
- case 'new':clearFans();replay=null;G=fresh();initClock();audience();initTrade();D=null;marketing=0;tick=0;closeUI();toast('新工作室开张！');break;
+ case 'new':clearFans();replay=null;G=fresh();initClock();audience();initTrade();D=null;marketing=0;tick=0;save();hud();closeUI();toast('新工作室在创业车库开张啦！');break;
  }
  if(!G.lesson&&['genre','topic','machine','size','marketing','research','part','tint','priceDeck','route','levelPath','switchPath','train'].includes(k)&&modal.querySelector('.content'))modal.querySelector('.content').scrollTop=oldscroll;
  if(k==='route')modal.querySelector('.selectedJob')?.scrollIntoView({block:'nearest'})
@@ -9616,7 +10563,9 @@ function act(k,i){
 document.addEventListener('click',e=>{
  if(e.target===veil&&!locked)return closeUI();
  let b=e.target.closest('button[data-act]');if(!b||b.disabled||(blocked()&&!modal.contains(b)))return;
- let [k,i]=b.dataset.act.split(':');act(k,Number(i))
+ const full=b.dataset.act||'',colon=full.indexOf(':');
+ const k=colon<0?full:full.slice(0,colon),rest=colon<0?'':full.slice(colon+1);
+ act(k,Number(rest),rest)
 });
 function applyVolInput(el,commit){
  const kind=el?.dataset?.vol;if(!kind)return;
@@ -9651,6 +10600,7 @@ else if(G.pendingBlackout&&!blocked())blackoutUI();
 else if(G.pendingLegend&&!blocked())legendEventUI();
 else if(G.pendingLuck&&!blocked())luckEventUI();
 else if(G.pendingFan&&!blocked())fanVisitorUI();
+else if(G.empire?.liveEvent&&!blocked())liveCrisisUI();
 if(!memory)toast('当前浏览器未允许本地存档');
 
 //NEXT
